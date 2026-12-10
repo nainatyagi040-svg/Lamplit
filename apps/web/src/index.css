@@ -1,0 +1,151 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+    --background: 0 0% 99%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 24 72% 44%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 210 20% 94%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 20% 89%;
+    --input: 214 20% 89%;
+    --ring: 24 72% 44%;
+    --radius: 0.5rem;
+
+    /* Default Reading Room tokens (Cozy Library fallback) */
+    --room-bg: 36 33% 96%;
+    --room-surface: 36 30% 99%;
+    --room-fg: 24 25% 16%;
+    --room-muted: 24 12% 46%;
+    --room-accent: 24 72% 44%;
+    --room-border: 32 22% 85%;
+
+    /* Default Digital Reader tokens */
+    --reader-bg: 0 0% 100%;
+    --reader-fg: 222 47% 11%;
+    --reader-muted: 215 16% 45%;
+  }
+
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+    --card: 222 40% 10%;
+    --card-foreground: 210 40% 96%;
+    --primary: 28 80% 56%;
+    --primary-foreground: 222 47% 7%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 62% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 33% 20%;
+    --input: 217 33% 20%;
+    --ring: 28 80% 56%;
+  }
+
+  /* 5 Swappable Virtual Reading Room Themes (CSS variable presets) */
+  [data-room-theme="cozy_library"] {
+    --room-bg: 36 33% 96%;
+    --room-surface: 36 30% 99%;
+    --room-fg: 24 25% 16%;
+    --room-muted: 24 12% 46%;
+    --room-accent: 24 72% 44%;
+    --room-border: 32 22% 85%;
+  }
+
+  [data-room-theme="rainy_day"] {
+    --room-bg: 210 24% 94%;
+    --room-surface: 210 25% 98%;
+    --room-fg: 214 32% 18%;
+    --room-muted: 213 16% 45%;
+    --room-accent: 205 65% 42%;
+    --room-border: 212 20% 84%;
+  }
+
+  [data-room-theme="midnight_library"] {
+    --room-bg: 225 32% 11%;
+    --room-surface: 225 28% 15%;
+    --room-fg: 210 30% 94%;
+    --room-muted: 215 18% 66%;
+    --room-accent: 38 85% 58%;
+    --room-border: 224 24% 24%;
+  }
+
+  [data-room-theme="vintage_library"] {
+    --room-bg: 42 36% 92%;
+    --room-surface: 44 40% 96%;
+    --room-fg: 30 28% 18%;
+    --room-muted: 30 14% 44%;
+    --room-accent: 12 56% 40%;
+    --room-border: 38 24% 80%;
+  }
+
+  [data-room-theme="modern_study"] {
+    --room-bg: 0 0% 97%;
+    --room-surface: 0 0% 100%;
+    --room-fg: 220 20% 14%;
+    --room-muted: 220 10% 46%;
+    --room-accent: 162 64% 36%;
+    --room-border: 220 13% 88%;
+  }
+
+  /* 3 Digital Reader Themes */
+  [data-reader-theme="light"] {
+    --reader-bg: 0 0% 100%;
+    --reader-fg: 222 47% 11%;
+    --reader-muted: 215 16% 45%;
+  }
+
+  [data-reader-theme="sepia"] {
+    --reader-bg: 39 46% 93%;
+    --reader-fg: 28 32% 18%;
+    --reader-muted: 28 16% 44%;
+  }
+
+  [data-reader-theme="night"] {
+    --reader-bg: 222 32% 11%;
+    --reader-fg: 210 30% 92%;
+    --reader-muted: 215 18% 64%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
