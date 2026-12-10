@@ -7,6 +7,10 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { BookDetailsPage } from '@/features/library/BookDetailsPage';
+import { ExploreLibraryPage } from '@/features/library/ExploreLibraryPage';
+import { MyBooksPage } from '@/features/library/MyBooksPage';
+import { ReaderPage } from '@/features/library/ReaderPage';
 import { ProfileSettingsPage } from '@/features/profile/ProfileSettingsPage';
 
 const queryClient = new QueryClient({
@@ -36,26 +40,10 @@ export function App() {
             >
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route
-                path="/library"
-                element={
-                  <PlaceholderPage
-                    title="Explore Library"
-                    description="Public-domain catalogue, filters, reader, and student resources arrive in Phase 2."
-                    phase="Phase 2: Digital Library"
-                  />
-                }
-              />
-              <Route
-                path="/my-books"
-                element={
-                  <PlaceholderPage
-                    title="My Books"
-                    description="Personal bookshelf, bookmarks, and private notes arrive in Phase 2."
-                    phase="Phase 2: Digital Library"
-                  />
-                }
-              />
+              <Route path="/library" element={<ExploreLibraryPage />} />
+              <Route path="/library/:bookId" element={<BookDetailsPage />} />
+              <Route path="/library/:bookId/read" element={<ReaderPage />} />
+              <Route path="/my-books" element={<MyBooksPage />} />
               <Route
                 path="/rooms"
                 element={
