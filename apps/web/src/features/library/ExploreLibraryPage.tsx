@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import { ProgressiveSectionList } from '@/components/effects/ProgressiveSectionList';
+import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,7 +37,7 @@ export function ExploreLibraryPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Explore Library</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">Explore Library</h2>
           <p className="text-sm text-muted-foreground">
             Browse public-domain classics and open-license student study guides.
           </p>
@@ -97,8 +99,13 @@ export function ExploreLibraryPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {books.map((book) => (
+        <ProgressiveSectionList
+          items={books}
+          initialCount={6}
+          stepCount={6}
+          resetKey={`${search}-${categorySlug}-${section}`}
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          renderItem={(book) => (
             <Card key={book.id} className="flex flex-col">
               <CardHeader className="pb-3">
                 <div className="flex gap-4">
@@ -132,16 +139,16 @@ export function ExploreLibraryPage() {
                 <p className="text-sm text-muted-foreground line-clamp-3">{book.description}</p>
               </CardContent>
               <CardFooter className="flex justify-between gap-2 pt-2">
-                <Button asChild variant="outline" size="sm" className="flex-1">
+                <Button asChild variant="outline" size="sm" className="flex-1" onClick={saveWorkspaceScrollPosition}>
                   <Link to={`/library/${book.id}`}>Details</Link>
                 </Button>
-                <Button asChild size="sm" className="flex-1">
+                <Button asChild size="sm" className="flex-1" onClick={saveWorkspaceScrollPosition}>
                   <Link to={`/library/${book.id}/read`}>Read</Link>
                 </Button>
               </CardFooter>
             </Card>
-          ))}
-        </div>
+          )}
+        />
       )}
     </div>
   );

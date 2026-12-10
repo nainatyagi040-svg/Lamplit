@@ -1,22 +1,32 @@
+import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { AdminModerationPage } from '@/features/admin/AdminModerationPage';
+import { ScrollSectionProvider } from '@/components/layout/ScrollSectionContext';
+import { ScrollWorkspacePage } from '@/components/layout/ScrollWorkspacePage';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RegisterPage } from '@/features/auth/RegisterPage';
-import { CommunityPage } from '@/features/community/CommunityPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { BookDetailsPage } from '@/features/library/BookDetailsPage';
-import { ExploreLibraryPage } from '@/features/library/ExploreLibraryPage';
-import { MyBooksPage } from '@/features/library/MyBooksPage';
-import { ReaderPage } from '@/features/library/ReaderPage';
-import { ProfileSettingsPage } from '@/features/profile/ProfileSettingsPage';
-import { MyProgressPage } from '@/features/progress/MyProgressPage';
-import { JoinRoomByCodePage } from '@/features/rooms/JoinRoomByCodePage';
-import { ReadingRoomsPage } from '@/features/rooms/ReadingRoomsPage';
-import { RoomViewPage } from '@/features/rooms/RoomViewPage';
+
+const BookDetailsPage = lazy(() =>
+  import('@/features/library/BookDetailsPage').then((m) => ({ default: m.BookDetailsPage }))
+);
+const ReaderPage = lazy(() =>
+  import('@/features/library/ReaderPage').then((m) => ({ default: m.ReaderPage }))
+);
+const RoomViewPage = lazy(() =>
+  import('@/features/rooms/RoomViewPage').then((m) => ({ default: m.RoomViewPage }))
+);
+const JoinRoomByCodePage = lazy(() =>
+  import('@/features/rooms/JoinRoomByCodePage').then((m) => ({ default: m.JoinRoomByCodePage }))
+);
+const ProfileSettingsPage = lazy(() =>
+  import('@/features/profile/ProfileSettingsPage').then((m) => ({ default: m.ProfileSettingsPage }))
+);
+const AdminModerationPage = lazy(() =>
+  import('@/features/admin/AdminModerationPage').then((m) => ({ default: m.AdminModerationPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,47 +37,76 @@ const queryClient = new QueryClient({
   },
 });
 
+function RouteFallback() {
+  return <div className="py-12 text-center text-sm text-muted-foreground">Loading view...</div>;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+        <ScrollSectionProvider>
+          <BrowserRouter>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
 
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppShell />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/library" element={<ExploreLibraryPage />} />
-              <Route path="/library/:bookId" element={<BookDetailsPage />} />
-              <Route path="/library/:bookId/read" element={<ReaderPage />} />
-              <Route path="/my-books" element={<MyBooksPage />} />
-              <Route path="/rooms" element={<ReadingRoomsPage />} />
-              <Route path="/rooms/join/:code" element={<JoinRoomByCodePage />} />
-              <Route path="/rooms/:roomId" element={<RoomViewPage />} />
-              <Route path="/progress" element={<MyProgressPage />} />
-              <Route path="/community" element={<CommunityPage />} />
-              <Route path="/settings" element={<ProfileSettingsPage />} />
-              <Route
-                path="/admin"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <AdminModerationPage />
-                  </ProtectedRoute>
-                }
-              />
-            </Route>
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppShell />
+                    </ProtectedRoute>
+                  }
+                >
+                  {/* Scroll-first single continuous page (supports direct deep links & #hashes) */}
+                  <Route path="/" element={<ScrollWorkspacePage />} />
+                  <Route
+                    path="/dashboard"
+                    element={<ScrollWorkspacePage initialSection="dashboard" />}
+                  />
+                  <Route
+                    path="/library"
+                    element={<ScrollWorkspacePage initialSection="library" />}
+                  />
+                  <Route
+                    path="/rooms"
+                    element={<ScrollWorkspacePage initialSection="rooms" />}
+                  />
+                  <Route
+                    path="/community"
+                    element={<ScrollWorkspacePage initialSection="community" />}
+                  />
+                  <Route
+                    path="/my-books"
+                    element={<ScrollWorkspacePage initialSection="my-books" />}
+                  />
+                  <Route
+                    path="/progress"
+                    element={<ScrollWorkspacePage initialSection="progress" />}
+                  />
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </BrowserRouter>
+                  {/* Focus / Overlay Routes (scroll internally, preserve return position) */}
+                  <Route path="/library/:bookId" element={<BookDetailsPage />} />
+                  <Route path="/library/:bookId/read" element={<ReaderPage />} />
+                  <Route path="/rooms/join/:code" element={<JoinRoomByCodePage />} />
+                  <Route path="/rooms/:roomId" element={<RoomViewPage />} />
+                  <Route path="/settings" element={<ProfileSettingsPage />} />
+                  <Route
+                    path="/admin"
+                    element={
+                      <ProtectedRoute requireAdmin>
+                        <AdminModerationPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                </Route>
+
+                <Route path="*" element={<Navigate to="/#dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </ScrollSectionProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

@@ -16,6 +16,8 @@ This file records autonomous decisions made for ambiguous requirements and justi
 | 2026-12-10 | Compute synchronized timer client-side from `timer_started_at` + `timer_remaining_sec` | Prevents per-second database writes while keeping all connected participants synced within ~100ms. |
 | 2026-12-10 | Bundle pre-trimmed, genuine public-domain chapter text in `seedData.ts` & `seed.sql` | Ensures the reader works offline/in-sandbox with real literary content (Pride and Prejudice, Frankenstein, Meditations, The Art of War, Alice in Wonderland) and zero copyright issues. |
 | 2026-12-10 | Use `lucide-react` icons + stock shadcn/ui style primitives (`class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/*`) | Provides accessible, standard shadcn/ui components without custom illustrations or decorative animations. |
+| 2026-12-10 | Implement Pour-Coffee scroll effect as a subtle, low-opacity (`8%–11%`) bottom-rising SVG layer behind page content | Preserves full-width spacious layout and >6:1 text contrast at every scroll level without blocking content on mobile or desktop. |
+| 2026-12-10 | Build the Book Flip Reader with a custom CSS 3D perspective two-page spread instead of `react-pageflip` | Avoids React 19 peer-dependency/canvas issues, keeps bundle size tiny for Lighthouse, and gives deterministic resize pagination and keyboard/reduced-motion support. |
 
 ---
 

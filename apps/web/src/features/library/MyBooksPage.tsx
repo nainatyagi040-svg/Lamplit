@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,7 +41,7 @@ export function MyBooksPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Books</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">My Books</h2>
           <p className="text-sm text-muted-foreground">
             Track your personal bookshelf and reading progress.
           </p>
@@ -103,10 +104,10 @@ export function MyBooksPage() {
                   </div>
                 </CardContent>
                 <CardFooter className="gap-2">
-                  <Button asChild variant="outline" size="sm" className="flex-1">
+                  <Button asChild variant="outline" size="sm" className="flex-1" onClick={saveWorkspaceScrollPosition}>
                     <Link to={`/library/${book.id}`}>Details</Link>
                   </Button>
-                  <Button asChild size="sm" className="flex-1">
+                  <Button asChild size="sm" className="flex-1" onClick={saveWorkspaceScrollPosition}>
                     <Link to={`/library/${book.id}/read`}>Open Reader</Link>
                   </Button>
                 </CardFooter>

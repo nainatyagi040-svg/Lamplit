@@ -153,7 +153,7 @@ export function MyProgressPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">My Progress</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">My Progress</h2>
         <p className="text-sm text-muted-foreground">
           Track reading sessions, daily habit streaks, Pomodoro focus blocks, and semester lists.
         </p>

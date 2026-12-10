@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -84,6 +86,12 @@ export function AdminModerationPage() {
 
   return (
     <div className="space-y-6">
+      <Button asChild variant="ghost" size="sm">
+        <Link to="/#dashboard">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to Workspace</span>
+        </Link>
+      </Button>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Moderation & Admin</h1>
         <p className="text-sm text-muted-foreground">

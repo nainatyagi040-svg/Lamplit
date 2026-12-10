@@ -6,6 +6,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        ivory: 'var(--ivory)',
+        'pale-sage': 'var(--pale-sage)',
+        'forest-sage': 'var(--forest-sage)',
+        'forest-deep': 'var(--forest-deep)',
+        coffee: 'var(--coffee)',
+        'coffee-dark': 'var(--coffee-dark)',
+        'warm-ink': 'var(--warm-ink)',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

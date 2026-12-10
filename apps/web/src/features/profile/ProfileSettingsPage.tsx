@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +62,12 @@ export function ProfileSettingsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <Button asChild variant="ghost" size="sm">
+        <Link to="/#dashboard">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to Workspace</span>
+        </Link>
+      </Button>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Profile & Settings</h1>
         <p className="text-sm text-muted-foreground">

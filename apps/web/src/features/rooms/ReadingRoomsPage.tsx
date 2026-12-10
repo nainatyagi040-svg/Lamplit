@@ -5,6 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Lock, Plus, Users } from 'lucide-react';
 import { z } from 'zod';
+import { ProgressiveSectionList } from '@/components/effects/ProgressiveSectionList';
+import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,7 +110,7 @@ export function ReadingRoomsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Virtual Reading Rooms</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">Virtual Reading Rooms</h2>
           <p className="text-sm text-muted-foreground">
             Read Silent Together with peers or join a focused discussion room.
           </p>
@@ -273,8 +275,12 @@ export function ReadingRoomsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.map((room) => (
+        <ProgressiveSectionList
+          items={rooms}
+          initialCount={6}
+          stepCount={6}
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          renderItem={(room) => (
             <Card key={room.id} className="flex flex-col">
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
@@ -305,13 +311,13 @@ export function ReadingRoomsPage() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button asChild className="w-full" size="sm">
+                <Button asChild className="w-full" size="sm" onClick={saveWorkspaceScrollPosition}>
                   <Link to={`/rooms/${room.id}`}>Enter Room</Link>
                 </Button>
               </CardFooter>
             </Card>
-          ))}
-        </div>
+          )}
+        />
       )}
     </div>
   );

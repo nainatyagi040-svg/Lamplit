@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  BookOpen,
   Bookmark as BookmarkIcon,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ScrollText,
   Trash2,
 } from 'lucide-react';
 import { z } from 'zod';
@@ -27,6 +29,10 @@ import {
   type ReaderTheme,
 } from '@/types/domain';
 
+const LazyBookFlipReader = lazy(() =>
+  import('./BookFlipReader').then((m) => ({ default: m.BookFlipReader }))
+);
+
 type NoteFormValues = z.infer<typeof noteSchema>;
 
 export function ReaderPage() {
@@ -34,9 +40,19 @@ export function ReaderPage() {
   const { profile, refreshProfile } = useAuth();
   const dataClient = getDataClient();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [chapterIndex, setChapterIndex] = useState(0);
   const [bookmarkLabel, setBookmarkLabel] = useState('');
+  const [viewMode, setViewMode] = useState<'flip' | 'scroll'>(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return 'scroll';
+    }
+    return 'flip';
+  });
   const [prefs, setPrefs] = useState<ReaderPreferences>(
     profile?.readerPrefs ?? { fontSize: 18, lineHeight: 1.7, theme: 'light' }
   );
@@ -74,10 +90,16 @@ export function ReaderPage() {
   }, [currentShelf?.bookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const progressMutation = useMutation({
-    mutationFn: (input: { chapter: number; totalChapters: number; completed?: boolean }) => {
+    mutationFn: (input: {
+      chapter: number;
+      totalChapters: number;
+      progressOverride?: number;
+      completed?: boolean;
+    }) => {
       const percent = input.completed
         ? 100
-        : Math.round(((input.chapter + 1) / Math.max(1, input.totalChapters)) * 100);
+        : input.progressOverride ??
+          Math.round(((input.chapter + 1) / Math.max(1, input.totalChapters)) * 100);
       return dataClient.upsertUserBook(profile!.id, bookId, {
         status: input.completed || percent === 100 ? 'completed' : 'currently_reading',
         currentChapter: input.chapter,
@@ -105,7 +127,8 @@ export function ReaderPage() {
         bookId,
         chapterIndex,
         positionPercent: pos,
-        label: bookmarkLabel || (book?.chapters[chapterIndex]?.title ?? `Chapter ${chapterIndex + 1}`),
+        label:
+          bookmarkLabel || (book?.chapters[chapterIndex]?.title ?? `Chapter ${chapterIndex + 1}`),
       });
     },
     onSuccess: () => {
@@ -171,11 +194,17 @@ export function ReaderPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm">
-            <Link to={`/library/${book.id}`}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Book Details</span>
-            </Link>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/#library')}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Library</span>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/library/${book.id}`}>Book Details</Link>
           </Button>
           <div>
             <h1 className="text-lg font-semibold leading-tight">{book.title}</h1>
@@ -183,9 +212,30 @@ export function ReaderPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setViewMode((m) => (m === 'flip' ? 'scroll' : 'flip'))}
+          >
+            {viewMode === 'flip' ? (
+              <>
+                <ScrollText className="h-4 w-4" aria-hidden="true" />
+                <span>Scroll Mode</span>
+              </>
+            ) : (
+              <>
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <span>Flip Book Mode</span>
+              </>
+            )}
+          </Button>
           <Badge variant="outline">
-            Progress: {currentShelf?.progressPercent ?? Math.round(((safeIndex + 1) / chapters.length) * 100)}%
+            Progress:{' '}
+            {currentShelf?.progressPercent ??
+              Math.round(((safeIndex + 1) / chapters.length) * 100)}
+            %
           </Badge>
           <Button
             type="button"
@@ -272,52 +322,78 @@ export function ReaderPage() {
               onChange={(e) => void savePrefs({ ...prefs, theme: e.target.value as ReaderTheme })}
               className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm"
             >
-              <option value="light">Light</option>
-              <option value="sepia">Sepia</option>
-              <option value="night">Night</option>
+              <option value="light">Ivory Light</option>
+              <option value="sepia">Warm Sepia</option>
+              <option value="night">Soft Forest Night</option>
             </select>
           </div>
         </CardContent>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Reading Surface */}
-        <div
-          data-reader-theme={prefs.theme}
-          className="lg:col-span-2 rounded-lg border bg-reader-bg text-reader-fg p-6 md:p-10 space-y-6"
-        >
-          <h2 className="font-serif text-xl font-semibold">{currentChapter.title}</h2>
-
-          <div
-            className="font-serif whitespace-pre-line"
-            style={{ fontSize: `${prefs.fontSize}px`, lineHeight: prefs.lineHeight }}
-          >
-            {currentChapter.content}
-          </div>
-
-          <div className="flex items-center justify-between border-t pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={safeIndex === 0}
-              onClick={() => handleSelectChapter(safeIndex - 1)}
+        {/* Reading Surface: Flip Spread OR Plain Scroll Fallback */}
+        <div className="lg:col-span-2">
+          {viewMode === 'flip' ? (
+            <Suspense
+              fallback={
+                <div className="rounded-xl border bg-card p-8 text-sm text-muted-foreground">
+                  Preparing book spread...
+                </div>
+              }
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Previous</span>
-            </Button>
-            <span className="text-xs text-reader-muted">
-              Chapter {safeIndex + 1} of {chapters.length}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={safeIndex >= chapters.length - 1}
-              onClick={() => handleSelectChapter(safeIndex + 1)}
+              <LazyBookFlipReader
+                chapters={chapters}
+                prefs={prefs}
+                currentChapterIndex={safeIndex}
+                onPageChange={(nextChapIdx, pct) => {
+                  setChapterIndex(nextChapIdx);
+                  progressMutation.mutate({
+                    chapter: nextChapIdx,
+                    totalChapters: chapters.length,
+                    progressOverride: pct,
+                  });
+                }}
+              />
+            </Suspense>
+          ) : (
+            <div
+              data-reader-theme={prefs.theme}
+              className="rounded-xl border bg-reader-bg text-reader-fg p-6 md:p-10 space-y-6"
             >
-              <span>Next</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
+              <h2 className="font-serif text-xl font-semibold">{currentChapter.title}</h2>
+
+              <div
+                className="font-serif whitespace-pre-line"
+                style={{ fontSize: `${prefs.fontSize}px`, lineHeight: prefs.lineHeight }}
+              >
+                {currentChapter.content}
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safeIndex === 0}
+                  onClick={() => handleSelectChapter(safeIndex - 1)}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Previous</span>
+                </Button>
+                <span className="text-xs text-reader-muted">
+                  Chapter {safeIndex + 1} of {chapters.length}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safeIndex >= chapters.length - 1}
+                  onClick={() => handleSelectChapter(safeIndex + 1)}
+                >
+                  <span>Next</span>
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Bookmarks & Notes Sidebar */}

@@ -1,32 +1,55 @@
 # Lamplit — UI & Design Token Notes
 
-Lamplit's UI is intentionally minimal and stock shadcn/ui so it can be globally restyled later from a single location.
+Lamplit uses a calm, minimalist ivory-and-sage aesthetic with a scroll-first workspace, a subtle scroll-driven coffee-fill backdrop, and a two-page Book Flip Reader.
 
-## 1. Where Tokens Live
+---
 
-1. **`apps/web/src/index.css`**
-   - `:root` defines all base palette colors (`--background`, `--foreground`, `--card`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`), `--radius`, and typography variables (`--font-sans`, `--font-serif`, `--font-mono`).
-   - `.dark` provides optional dark mode token overrides.
-   - `[data-room-theme="..."]` defines the 5 swappable **Virtual Reading Room** themes:
-     - `cozy_library` ("Cozy Library")
-     - `rainy_day` ("Rainy Day Reading")
-     - `midnight_library` ("Midnight Library")
-     - `vintage_library` ("Vintage Library")
-     - `modern_study` ("Modern Study Room")
-   - `[data-reader-theme="..."]` defines the 3 **Digital Reader** presets: `light`, `sepia`, `night`.
-   - `@media (prefers-reduced-motion: reduce)` disables transitions/animations globally.
+## 1. Design Tokens & Typography (`apps/web/src/index.css` & `tailwind.config.ts`)
 
-2. **`apps/web/tailwind.config.ts`**
-   - Maps Tailwind utility classes (`bg-background`, `text-foreground`, `bg-primary`, `rounded-lg`, `font-sans`, `font-serif`, etc.) directly to the CSS variables in `index.css`.
+All colors, fonts, and theme presets live in **`apps/web/src/index.css`** (and are exposed to Tailwind utilities in **`apps/web/tailwind.config.ts`**). Never hardcode hex colors or font names in components.
 
-## 2. How to Restyle Globally
+### Core Palette
+- `--ivory`: `#FAF7EE` (page background `--background`)
+- `--pale-sage`: `#DCE5D2` (sections, cards, secondary surfaces `--secondary`, `--accent`)
+- `--forest-sage`: `#5E7260` (primary buttons, links, active accents `--primary`)
+- `--forest-deep`: `#3F4F41` (muted/secondary text on light `--muted-foreground`)
+- `--coffee`: `#6B4A35` & `--coffee-dark`: `#4A3224` (**used exclusively** by the Pour-Coffee scroll layer)
+- `--warm-ink`: `#2E2A25` (neutral warm body text `--foreground`)
 
-- **Change colors, borders, or radius:** Edit the HSL/CSS variables in `apps/web/src/index.css` under `:root` (or `[data-room-theme="..."]` for room themes).
-- **Change fonts:** Update `--font-sans` and `--font-serif` in `apps/web/src/index.css` and load your font in `apps/web/index.html`.
-- **Component styling:** All primitives in `apps/web/src/components/ui/` use semantic Tailwind token classes (`bg-card`, `text-muted-foreground`, `border-border`) with zero hardcoded hex colors or inline font families.
+### Typography
+- Headings (`h1`, `h2`, `h3`, `.font-heading`): **`--font-serif`** (`Lora`, Georgia, serif)
+- Body & UI controls: **`--font-sans`** (`Inter`, system-ui, sans-serif)
+- Loaded via Google Fonts in `apps/web/index.html` with local system fallbacks.
 
-## 3. Accessibility & Layout Conventions
+### Reading Room & Reader Themes
+- `[data-room-theme="..."]` in `index.css` provides the 5 swappable Reading Room presets within the ivory/sage/forest palette family (`cozy_library`, `rainy_day`, `midnight_library`, `vintage_library`, `modern_study`). `midnight_library` uses a soft forest-slate (`hsl(128 13% 20%)`), never pure black.
+- `[data-reader-theme="..."]` provides `light` (Ivory Light), `sepia` (Warm Sepia), and `night` (Soft Forest Night).
 
-- Left sidebar on desktop (`md:flex`), collapsing to a top header + slide-over navigation drawer on mobile.
-- Semantic landmarks (`<header>`, `<nav>`, `<main>`), explicit `<label htmlFor="...">` associations, keyboard-accessible buttons/dialogs, and visible `:focus-visible` outlines.
-- Book covers render `<img src={coverUrl} ... />` when available, or a clean token-styled placeholder block displaying the book title and author.
+---
+
+## 2. Scroll-First Architecture (`ScrollWorkspacePage` & `AppShell`)
+
+- `apps/web/src/components/layout/ScrollWorkspacePage.tsx` renders Dashboard, Explore Library, Reading Rooms, Community, My Books, and My Progress as full-width vertical sections (`#dashboard`, `#library`, `#rooms`, `#community`, `#my-books`, `#progress`).
+- `AppShell.tsx` provides a sticky top navigation bar (`IntersectionObserver` highlights the active section and keeps `window.location.hash` in sync).
+- `ProgressiveSectionList.tsx` loads cards progressively as the user scrolls using an `IntersectionObserver` sentinel (plus an accessible "Load more" button).
+- Focus views (`/library/:bookId`, `/library/:bookId/read`, `/rooms/:roomId`, `/settings`, `/admin`) open as dedicated routes that restore the saved workspace scroll position (`sessionStorage`) on return.
+
+---
+
+## 3. Pour-Coffee Scroll Effect (`PourCoffeeBackground.tsx`)
+
+- Located at `apps/web/src/components/effects/PourCoffeeBackground.tsx`.
+- Fixed full-viewport backdrop (`pointer-events: none; z-0`) containing an inline SVG with two layered sine-wave paths (`--coffee` and `--coffee-dark`) animated horizontally via CSS keyframes (`.lamplit-wave-slow` / `.lamplit-wave-fast`).
+- Vertical fill height (`8%` to `88%`) is updated via passive `scroll` + `requestAnimationFrame` using GPU `transform: translate3d(...)` and `will-change: transform`.
+- Opacity is kept subtle (`8%–11%`) behind cards and text to preserve high contrast at every scroll level.
+- Automatically disabled inside the Digital Reader (`/read`) and Live Reading Rooms (`/rooms/:roomId`).
+- Under `prefers-reduced-motion: reduce`, renders a static `26%` partial fill with all wave and reveal animations disabled.
+
+---
+
+## 4. Book Flip Reader (`BookFlipReader.tsx` & `pagination.ts`)
+
+- Located at `apps/web/src/features/library/BookFlipReader.tsx` and lazy-loaded inside `ReaderPage.tsx` via `React.lazy`.
+- `pagination.ts` (`paginateChapters`) dynamically splits chapters into pages based on container width/height (`ResizeObserver`) and `fontSize` / `lineHeight` settings.
+- Displays a **two-page spread** on desktop (`>= 768px`) and a **single page** on mobile, supporting click-to-flip, pointer drag/swipe, and Left/Right arrow keys.
+- Includes a **Scroll Mode** toggle (`viewMode === 'scroll'`) for accessibility, automatically defaulting to Scroll Mode when `prefers-reduced-motion: reduce` is active.

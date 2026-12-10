@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart, MessageSquare, Plus, Quote, UserCheck, UserPlus } from 'lucide-react';
+import { ProgressiveSectionList } from '@/components/effects/ProgressiveSectionList';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -114,7 +115,7 @@ export function CommunityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Community</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Community</h2>
         <p className="text-sm text-muted-foreground">
           Share quotes, follow reading partners, and join chapter-by-chapter book clubs.
         </p>
@@ -184,8 +185,12 @@ export function CommunityPage() {
             </CardContent>
           </Card>
 
-          <div className="space-y-3">
-            {updates.map((item) => {
+          <ProgressiveSectionList
+            items={updates}
+            initialCount={5}
+            stepCount={5}
+            className="space-y-3"
+            renderItem={(item) => {
               const isSelf = item.userId === profile?.id;
               const isFollowing = followingIds.includes(item.userId);
               return (
@@ -246,8 +251,8 @@ export function CommunityPage() {
                   </CardContent>
                 </Card>
               );
-            })}
-          </div>
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="clubs" className="space-y-6">

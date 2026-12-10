@@ -154,7 +154,9 @@ describe('Phase 3 Virtual Reading Rooms: Two-Session Presence, Shared Timer & Mo
     expect(
       await screen.findByRole('heading', { name: /Virtual Reading Rooms/i })
     ).toBeInTheDocument();
-    expect(await screen.findByText('Quiet Morning Classics')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Quiet Morning Classics' })
+    ).toBeInTheDocument();
 
     const enterLinks = screen.getAllByRole('link', { name: /Enter Room/i });
     await user.click(enterLinks[0]);

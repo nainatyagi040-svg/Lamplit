@@ -106,7 +106,7 @@ export function BookDetailsPage() {
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm">
-        <Link to="/library">
+        <Link to="/#library">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Library</span>
         </Link>

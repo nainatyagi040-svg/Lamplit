@@ -189,7 +189,7 @@ export function RoomViewPage() {
     if (!profile || !room) return;
     await dataClient.leaveRoom(profile.id, room.id);
     void queryClient.invalidateQueries({ queryKey: ['rooms', profile.id] });
-    navigate('/rooms');
+    navigate('/#rooms');
   };
 
   const handlePrivacyChange = async (nextPrivacy: PresencePrivacy) => {
@@ -294,7 +294,7 @@ export function RoomViewPage() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="ghost" size="sm">
-              <Link to="/rooms">
+              <Link to="/#rooms">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>All Rooms</span>
               </Link>

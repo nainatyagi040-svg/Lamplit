@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BookOpen, Clock, Library, Users } from 'lucide-react';
+import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -53,10 +54,10 @@ export function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
-            <Link to="/library">Explore Library</Link>
+            <a href="#library">Explore Library</a>
           </Button>
           <Button asChild>
-            <Link to="/rooms">Join a Reading Room</Link>
+            <a href="#rooms">Join a Reading Room</a>
           </Button>
         </div>
       </div>
@@ -149,7 +150,7 @@ export function DashboardPage() {
                         {book.author} · {ub.progressPercent}% complete
                       </p>
                     </div>
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="outline" onClick={saveWorkspaceScrollPosition}>
                       <Link to={`/library/${book.id}/read`}>Continue</Link>
                     </Button>
                   </div>
@@ -185,7 +186,7 @@ export function DashboardPage() {
                       {room.maxCapacity} readers
                     </p>
                   </div>
-                  <Button asChild size="sm">
+                  <Button asChild size="sm" onClick={saveWorkspaceScrollPosition}>
                     <Link to={`/rooms/${room.id}`}>Open</Link>
                   </Button>
                 </div>

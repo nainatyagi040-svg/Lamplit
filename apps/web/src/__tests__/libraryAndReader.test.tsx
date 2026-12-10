@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from '@/App';
@@ -41,17 +41,30 @@ describe('Phase 2 Digital Library: Catalogue, Reader, Notes & Bookshelf', () => 
     await user.click(screen.getByRole('button', { name: /Sign In/i }));
 
     expect(await screen.findByRole('heading', { name: /Explore Library/i })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Pride and Prejudice' })).toBeInTheDocument();
+    const librarySection = document.getElementById('library')!;
+    expect(
+      await within(librarySection).findByRole('heading', { name: 'Pride and Prejudice' })
+    ).toBeInTheDocument();
 
-    // Filter search
-    await user.type(screen.getByLabelText(/Search library/i), 'Art of War');
+    // Filter search within Explore Library section
+    await user.type(within(librarySection).getByLabelText(/Search library/i), 'Art of War');
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Pride and Prejudice' })).not.toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'The Art of War' })).toBeInTheDocument();
+      expect(
+        within(librarySection).queryByRole('heading', { name: 'Pride and Prejudice' })
+      ).not.toBeInTheDocument();
+      expect(
+        within(librarySection).getByRole('heading', { name: 'The Art of War' })
+      ).toBeInTheDocument();
     });
 
-    // Open Reader
-    await user.click(screen.getByRole('link', { name: /^Read$/i }));
+    // Open Reader (defaults to Flip Book spread, and supports switching to Scroll Mode)
+    await user.click(within(librarySection).getAllByRole('link', { name: /^Read$/i })[0]);
+    expect(
+      await screen.findByRole('region', { name: /Book spread reader/i })
+    ).toBeInTheDocument();
+
+    // Switch to plain Scroll Mode fallback and verify chapter heading
+    await user.click(screen.getByRole('button', { name: /Scroll Mode/i }));
     expect(
       await screen.findByRole('heading', { name: /Chapter I — Laying Plans/i })
     ).toBeInTheDocument();
