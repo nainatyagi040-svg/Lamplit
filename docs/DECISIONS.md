@@ -18,6 +18,7 @@ This file records autonomous decisions made for ambiguous requirements and justi
 | 2026-12-10 | Use `lucide-react` icons + stock shadcn/ui style primitives (`class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/*`) | Provides accessible, standard shadcn/ui components without custom illustrations or decorative animations. |
 | 2026-12-10 | Implement Pour-Coffee scroll effect as a subtle, low-opacity (`8%–11%`) bottom-rising SVG layer behind page content | Preserves full-width spacious layout and >6:1 text contrast at every scroll level without blocking content on mobile or desktop. |
 | 2026-12-10 | Build the Book Flip Reader with a custom CSS 3D perspective two-page spread instead of `react-pageflip` | Avoids React 19 peer-dependency/canvas issues, keeps bundle size tiny for Lighthouse, and gives deterministic resize pagination and keyboard/reduced-motion support. |
+| 2026-12-10 | Darken `--caramel` from `#B9824F` (`3.04:1`) to `#A06E3F` (`4.04:1`) and keep section/card surfaces opaque `--cream`/`--latte` over the 3-wave coffee fill | Enforces WCAG AA contrast for every text/surface pair while letting the 35%/50%/70% coffee waves with cream "crema" foam rise cleanly in the page gutter. |
 
 ---
 

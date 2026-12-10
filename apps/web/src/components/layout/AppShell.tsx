@@ -72,7 +72,7 @@ export function AppShell() {
       <PourCoffeeBackground disabled={isDistractionFreeFocusRoute} />
 
       {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b bg-cream/95 dark:bg-background/95 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             to="/#dashboard"
@@ -225,6 +225,20 @@ export function AppShell() {
       <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pb-16 pt-4">
         <Outlet />
       </main>
+
+      {/* Espresso Footer */}
+      <footer className="relative z-10 border-t bg-espresso text-cream">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-caramel" aria-hidden="true" />
+            <span className="font-serif font-semibold">Lamplit</span>
+            <span className="text-oat">· Read. Connect. Grow.</span>
+          </div>
+          <p className="text-oat">
+            Student Digital Library & Silent Together Reading Rooms
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

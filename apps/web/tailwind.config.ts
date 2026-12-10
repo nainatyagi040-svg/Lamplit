@@ -6,13 +6,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ivory: 'var(--ivory)',
-        'pale-sage': 'var(--pale-sage)',
-        'forest-sage': 'var(--forest-sage)',
-        'forest-deep': 'var(--forest-deep)',
+        cream: 'var(--cream)',
+        latte: 'var(--latte)',
+        oat: 'var(--oat)',
+        caramel: 'var(--caramel)',
+        mocha: 'var(--mocha)',
         coffee: 'var(--coffee)',
-        'coffee-dark': 'var(--coffee-dark)',
-        'warm-ink': 'var(--warm-ink)',
+        espresso: 'var(--espresso)',
+        'sage-accent': 'var(--sage-accent)',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -55,6 +56,9 @@ const config: Config = {
           fg: 'hsl(var(--reader-fg))',
           muted: 'hsl(var(--reader-muted))',
         },
+      },
+      boxShadow: {
+        espresso: 'var(--shadow-soft)',
       },
       borderRadius: {
         lg: 'var(--radius)',

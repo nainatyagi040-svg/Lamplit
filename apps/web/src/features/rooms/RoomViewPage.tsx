@@ -582,14 +582,20 @@ export function RoomViewPage() {
                     key={peer.userId}
                     className="flex items-center justify-between rounded-md border border-room-border px-3 py-2 text-sm"
                   >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">
-                        {peer.displayName}
-                        {peer.userId === profile?.id ? ' (You)' : ''}
-                      </p>
-                      {peer.isHost && (
-                        <span className="text-[11px] text-room-muted">Host</span>
-                      )}
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span
+                        className="h-2 w-2 rounded-full bg-sage-accent shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">
+                          {peer.displayName}
+                          {peer.userId === profile?.id ? ' (You)' : ''}
+                        </p>
+                        {peer.isHost && (
+                          <span className="text-[11px] text-room-muted">Host</span>
+                        )}
+                      </div>
                     </div>
                     {isHost && peer.userId !== profile?.id && (
                       <div className="flex items-center gap-1">

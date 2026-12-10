@@ -252,7 +252,7 @@ export function MyProgressPage() {
               <div key={m.name} className="rounded-md border p-3 space-y-1">
                 <div className="flex items-center justify-between gap-1">
                   <p className="text-sm font-medium">{m.name}</p>
-                  <Badge variant={m.earned ? 'default' : 'outline'}>
+                  <Badge variant={m.earned ? 'success' : 'outline'}>
                     {m.earned ? 'Earned' : 'Locked'}
                   </Badge>
                 </div>

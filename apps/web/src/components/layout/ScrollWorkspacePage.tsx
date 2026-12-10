@@ -89,8 +89,12 @@ export function ScrollWorkspacePage({
   }, [setActiveSection]);
 
   return (
-    <div className="space-y-20 py-4 md:py-8">
-      <section id="dashboard" data-section="dashboard" className="scroll-mt-24">
+    <div className="space-y-16 py-4 md:py-8">
+      <section
+        id="dashboard"
+        data-section="dashboard"
+        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+      >
         <RevealOnScroll>
           <DashboardPage />
         </RevealOnScroll>
@@ -99,14 +103,18 @@ export function ScrollWorkspacePage({
       <section
         id="library"
         data-section="library"
-        className="scroll-mt-24 rounded-2xl bg-secondary/45 p-6 md:p-8 border"
+        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
       >
         <RevealOnScroll>
           <ExploreLibraryPage />
         </RevealOnScroll>
       </section>
 
-      <section id="rooms" data-section="rooms" className="scroll-mt-24">
+      <section
+        id="rooms"
+        data-section="rooms"
+        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+      >
         <RevealOnScroll>
           <ReadingRoomsPage />
         </RevealOnScroll>
@@ -115,14 +123,18 @@ export function ScrollWorkspacePage({
       <section
         id="community"
         data-section="community"
-        className="scroll-mt-24 rounded-2xl bg-secondary/45 p-6 md:p-8 border"
+        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
       >
         <RevealOnScroll>
           <CommunityPage />
         </RevealOnScroll>
       </section>
 
-      <section id="my-books" data-section="my-books" className="scroll-mt-24">
+      <section
+        id="my-books"
+        data-section="my-books"
+        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+      >
         <RevealOnScroll>
           <MyBooksPage />
         </RevealOnScroll>
@@ -131,7 +143,7 @@ export function ScrollWorkspacePage({
       <section
         id="progress"
         data-section="progress"
-        className="scroll-mt-24 rounded-2xl bg-secondary/45 p-6 md:p-8 border"
+        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
       >
         <RevealOnScroll>
           <MyProgressPage />

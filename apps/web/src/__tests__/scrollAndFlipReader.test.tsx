@@ -16,9 +16,11 @@ describe('Scroll-First UI, Pour-Coffee Effect & Book Flip Reader', () => {
     expect(computeCoffeeFillPercent(0, 800, 800)).toBe(12);
   });
 
-  it('renders PourCoffeeBackground unless disabled for reader/reading rooms', () => {
-    const { rerender } = render(<PourCoffeeBackground />);
+  it('renders PourCoffeeBackground with 3 layered waves and crema unless disabled', () => {
+    const { container, rerender } = render(<PourCoffeeBackground />);
     expect(screen.getByTestId('pour-coffee-layer')).toBeInTheDocument();
+    expect(container.querySelectorAll('svg')).toHaveLength(3);
+    expect(container.querySelector('path[stroke="var(--cream)"]')).toBeInTheDocument();
 
     rerender(<PourCoffeeBackground disabled />);
     expect(screen.queryByTestId('pour-coffee-layer')).not.toBeInTheDocument();

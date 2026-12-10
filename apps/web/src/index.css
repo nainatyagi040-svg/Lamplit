@@ -8,132 +8,142 @@
     --font-serif: "Lora", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Core Lamplit Palette */
-    --ivory: #FAF7EE;
-    --pale-sage: #DCE5D2;
-    --forest-sage: #5E7260;
-    --forest-deep: #3F4F41;
-    --coffee: #6B4A35;
-    --coffee-dark: #4A3224;
-    --warm-ink: #2E2A25;
+    /* Core Coffee-House Palette */
+    --cream: #FBF5EC;
+    --latte: #EADBC8;
+    --oat: #D9C3A5;
+    /* Darkened from #B9824F to #A06E3F after WCAG AA contrast check with --cream text */
+    --caramel: #A06E3F;
+    --mocha: #7B5239;
+    --coffee: #5A3A29;
+    --espresso: #3B2418;
+    --sage-accent: #8A9A7B;
+
+    /* Espresso-tinted soft shadow */
+    --shadow-soft: 0 6px 20px -6px rgb(59 36 24 / 0.14);
 
     /* Semantic Tokens mapped to Palette (HSL triplets for Tailwind opacity utilities) */
-    --background: 44 46% 96%;           /* --ivory */
-    --foreground: 33 11% 16%;           /* #2E2A25 warm ink */
-    --card: 44 42% 98%;                 /* soft ivory card */
-    --card-foreground: 33 11% 16%;
-    --primary: 126 10% 41%;             /* --forest-sage */
-    --primary-foreground: 44 46% 96%;   /* --ivory */
-    --secondary: 88 26% 86%;            /* --pale-sage */
-    --secondary-foreground: 128 11% 28%;/* --forest-deep */
-    --muted: 88 20% 90%;                /* lighter sage tint */
-    --muted-foreground: 128 11% 28%;    /* --forest-deep */
-    --accent: 88 26% 86%;               /* --pale-sage */
-    --accent-foreground: 128 11% 28%;
-    --destructive: 0 58% 45%;
-    --destructive-foreground: 44 46% 96%;
-    --border: 88 18% 78%;
-    --input: 88 18% 78%;
-    --ring: 126 10% 41%;
+    --background: 36 65% 96%;           /* --cream (#FBF5EC) */
+    --foreground: 21 42% 16%;           /* --espresso (#3B2418) */
+    --card: 34 45% 92%;                 /* soft cream-latte card surface */
+    --card-foreground: 21 42% 16%;      /* --espresso */
+    --primary: 29 44% 44%;              /* --caramel (#A06E3F) */
+    --primary-foreground: 36 65% 96%;   /* --cream */
+    --secondary: 34 45% 85%;            /* --latte (#EADBC8) */
+    --secondary-foreground: 21 42% 16%; /* --espresso */
+    --muted: 34 41% 75%;                /* --oat (#D9C3A5) */
+    --muted-foreground: 23 37% 35%;     /* --mocha (#7B5239) */
+    --accent: 34 45% 85%;               /* --latte */
+    --accent-foreground: 21 42% 16%;    /* --espresso */
+    --destructive: 0 58% 42%;
+    --destructive-foreground: 36 65% 96%;
+    --border: 34 41% 75%;               /* --oat */
+    --input: 34 41% 75%;                /* --oat */
+    --ring: 29 44% 44%;                 /* --caramel */
     --radius: 0.75rem;
 
-    /* Default Reading Room tokens (Cozy Library) */
-    --room-bg: 44 46% 96%;
-    --room-surface: 44 40% 98%;
-    --room-fg: 33 11% 16%;
-    --room-muted: 128 11% 28%;
-    --room-accent: 126 10% 41%;
-    --room-border: 88 22% 80%;
+    /* Default Reading Room tokens (Cozy Library: warm latte & caramel) */
+    --room-bg: 34 45% 85%;
+    --room-surface: 36 65% 96%;
+    --room-fg: 21 42% 16%;
+    --room-muted: 23 37% 35%;
+    --room-accent: 29 44% 44%;
+    --room-border: 34 41% 75%;
 
     /* Default Digital Reader tokens */
-    --reader-bg: 44 46% 97%;
-    --reader-fg: 33 11% 16%;
-    --reader-muted: 128 11% 28%;
+    --reader-bg: 36 65% 96%;
+    --reader-fg: 21 42% 16%;
+    --reader-muted: 23 37% 35%;
   }
 
   .dark {
-    --background: 128 14% 16%;          /* soft forest charcoal, not harsh black */
-    --foreground: 44 42% 94%;
-    --card: 128 13% 20%;
-    --card-foreground: 44 42% 94%;
-    --primary: 88 26% 74%;
-    --primary-foreground: 128 14% 16%;
-    --secondary: 128 12% 24%;
-    --secondary-foreground: 44 42% 94%;
-    --muted: 128 12% 24%;
-    --muted-foreground: 88 18% 76%;
-    --accent: 128 12% 26%;
-    --accent-foreground: 44 42% 94%;
-    --destructive: 0 55% 52%;
-    --destructive-foreground: 44 46% 96%;
-    --border: 128 10% 30%;
-    --input: 128 10% 30%;
-    --ring: 88 26% 74%;
+    --background: 21 42% 16%;           /* soft --espresso (#3B2418), not black */
+    --foreground: 36 65% 96%;           /* --cream */
+    --card: 21 38% 21%;
+    --card-foreground: 36 65% 96%;
+    --primary: 29 44% 44%;              /* --caramel (#A06E3F) */
+    --primary-foreground: 36 65% 96%;
+    --secondary: 22 36% 25%;
+    --secondary-foreground: 36 65% 96%;
+    --muted: 22 36% 25%;
+    --muted-foreground: 34 41% 75%;     /* --oat */
+    --accent: 22 36% 28%;
+    --accent-foreground: 36 65% 96%;
+    --destructive: 0 55% 48%;
+    --destructive-foreground: 36 65% 96%;
+    --border: 23 32% 32%;
+    --input: 23 32% 32%;
+    --ring: 29 44% 44%;
   }
 
-  /* 5 Swappable Virtual Reading Room Themes within the Ivory/Sage/Forest palette */
+  /* 5 Swappable Virtual Reading Room Themes within the Cream/Latte/Espresso family */
   [data-room-theme="cozy_library"] {
-    --room-bg: 44 46% 96%;              /* ivory */
-    --room-surface: 44 40% 98%;
-    --room-fg: 33 11% 16%;
-    --room-muted: 128 11% 28%;
-    --room-accent: 126 10% 41%;
-    --room-border: 88 24% 82%;
+    /* Warm latte and caramel */
+    --room-bg: 34 45% 85%;
+    --room-surface: 36 65% 96%;
+    --room-fg: 21 42% 16%;
+    --room-muted: 23 37% 35%;
+    --room-accent: 29 44% 44%;
+    --room-border: 34 41% 75%;
   }
 
   [data-room-theme="rainy_day"] {
-    --room-bg: 135 16% 93%;             /* misty pale sage */
-    --room-surface: 135 20% 97%;
-    --room-fg: 128 14% 20%;
-    --room-muted: 128 10% 34%;
-    --room-accent: 126 12% 38%;
-    --room-border: 128 14% 80%;
+    /* Muted grey-brown with sage accent */
+    --room-bg: 32 14% 87%;
+    --room-surface: 36 30% 95%;
+    --room-fg: 21 28% 18%;
+    --room-muted: 91 14% 38%;
+    --room-accent: 91 14% 54%;
+    --room-border: 32 16% 74%;
   }
 
   [data-room-theme="midnight_library"] {
-    --room-bg: 128 13% 20%;             /* soft deep forest-slate, NOT black */
-    --room-surface: 128 12% 24%;
-    --room-fg: 44 40% 93%;
-    --room-muted: 88 18% 76%;
-    --room-accent: 88 26% 76%;
-    --room-border: 128 10% 32%;
+    /* Deep espresso with cream text (soft, not black) */
+    --room-bg: 21 42% 16%;
+    --room-surface: 21 38% 21%;
+    --room-fg: 36 65% 96%;
+    --room-muted: 34 41% 75%;
+    --room-accent: 29 44% 44%;
+    --room-border: 23 32% 32%;
   }
 
   [data-room-theme="vintage_library"] {
-    --room-bg: 42 40% 93%;              /* warm aged ivory */
-    --room-surface: 44 46% 96%;
-    --room-fg: 30 16% 18%;
-    --room-muted: 30 12% 36%;
-    --room-accent: 126 10% 41%;
-    --room-border: 40 22% 80%;
+    /* Aged oat and mocha, slightly yellowed paper tone */
+    --room-bg: 38 42% 82%;
+    --room-surface: 40 52% 93%;
+    --room-fg: 21 42% 16%;
+    --room-muted: 23 37% 35%;
+    --room-accent: 23 37% 35%;
+    --room-border: 34 36% 68%;
   }
 
   [data-room-theme="modern_study"] {
-    --room-bg: 88 26% 90%;              /* pale sage wash */
-    --room-surface: 44 46% 97%;
-    --room-fg: 33 11% 16%;
-    --room-muted: 128 11% 28%;
-    --room-accent: 128 11% 28%;
-    --room-border: 88 20% 78%;
+    /* Cream and light mocha with minimal contrast accents */
+    --room-bg: 36 65% 96%;
+    --room-surface: 34 45% 91%;
+    --room-fg: 21 42% 16%;
+    --room-muted: 23 37% 35%;
+    --room-accent: 23 37% 35%;
+    --room-border: 34 41% 78%;
   }
 
   /* 3 Digital Reader Themes */
   [data-reader-theme="light"] {
-    --reader-bg: 44 46% 97%;
-    --reader-fg: 33 11% 16%;
-    --reader-muted: 128 11% 28%;
+    --reader-bg: 36 65% 96%;
+    --reader-fg: 21 42% 16%;
+    --reader-muted: 23 37% 35%;
   }
 
   [data-reader-theme="sepia"] {
-    --reader-bg: 40 42% 91%;
-    --reader-fg: 30 18% 18%;
-    --reader-muted: 30 12% 36%;
+    --reader-bg: 34 45% 88%;
+    --reader-fg: 21 42% 16%;
+    --reader-muted: 23 37% 35%;
   }
 
   [data-reader-theme="night"] {
-    --reader-bg: 128 13% 18%;
-    --reader-fg: 44 40% 93%;
-    --reader-muted: 88 18% 76%;
+    --reader-bg: 21 42% 16%;
+    --reader-fg: 36 65% 96%;
+    --reader-muted: 34 41% 75%;
   }
 
   html {
@@ -149,7 +159,7 @@
   }
 
   h1, h2, h3, .font-heading {
-    @apply font-serif;
+    @apply font-serif text-mocha dark:text-cream;
   }
 
   :focus-visible {
@@ -170,6 +180,18 @@
   }
 }
 
+@keyframes lamplit-wave-mid {
+  0% {
+    transform: translate3d(-15%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-40%, -2px, 0);
+  }
+  100% {
+    transform: translate3d(-15%, 0, 0);
+  }
+}
+
 @keyframes lamplit-wave-fast {
   0% {
     transform: translate3d(-50%, 0, 0);
@@ -183,12 +205,17 @@
 }
 
 .lamplit-wave-slow {
-  animation: lamplit-wave-slow 14s linear infinite;
+  animation: lamplit-wave-slow 15s linear infinite;
+  will-change: transform;
+}
+
+.lamplit-wave-mid {
+  animation: lamplit-wave-mid 11s ease-in-out infinite;
   will-change: transform;
 }
 
 .lamplit-wave-fast {
-  animation: lamplit-wave-fast 9s linear infinite;
+  animation: lamplit-wave-fast 8.5s linear infinite;
   will-change: transform;
 }
 
@@ -220,6 +247,7 @@
     scroll-behavior: auto;
   }
   .lamplit-wave-slow,
+  .lamplit-wave-mid,
   .lamplit-wave-fast {
     animation: none !important;
   }
