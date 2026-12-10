@@ -203,6 +203,38 @@ export interface Report {
   createdAt: string;
 }
 
+export interface BookClub {
+  id: string;
+  name: string;
+  description: string;
+  bookId: string | null;
+  bookTitle?: string | null;
+  ownerId: string;
+  ownerName?: string;
+  createdAt: string;
+}
+
+export interface CommunityUpdate {
+  id: string;
+  userId: string;
+  authorName: string;
+  bookId: string | null;
+  bookTitle?: string | null;
+  kind: 'update' | 'quote';
+  content: string;
+  reactionCount: number;
+  createdAt: string;
+}
+
+export interface SemesterList {
+  id: string;
+  userId: string;
+  title: string;
+  term: string;
+  bookIds: string[];
+  createdAt: string;
+}
+
 // ---------------------------------------------------------------------------
 // Zod Validation Schemas (shared across forms & tests)
 // ---------------------------------------------------------------------------

@@ -1,6 +1,8 @@
 import type {
   Book,
+  BookClub,
   Category,
+  CommunityUpdate,
   DiscussionMessage,
   Profile,
   ReadingGoal,
@@ -9,6 +11,7 @@ import type {
   Report,
   Review,
   RoomMember,
+  SemesterList,
   UserBook,
 } from '@/types/domain';
 
@@ -49,6 +52,10 @@ export interface MockDbState {
   sessions: ReadingSession[];
   goals: ReadingGoal[];
   reports: Report[];
+  bookClubs: BookClub[];
+  communityUpdates: CommunityUpdate[];
+  follows: Array<{ followerId: string; followingId: string }>;
+  semesterLists: SemesterList[];
 }
 
 export const DEMO_ADMIN_ID = '00000000-0000-0000-0000-000000000001';
@@ -499,6 +506,55 @@ export function createInitialSeedState(): MockDbState {
     },
   ];
 
+  const bookClubs: BookClub[] = [
+    {
+      id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+      name: 'Stoic Mornings Circle',
+      description: 'Chapter-by-chapter discussion of Meditations before morning classes.',
+      bookId: books[2].id,
+      bookTitle: books[2].title,
+      ownerId: DEMO_ALICE_ID,
+      ownerName: 'Alice Chen',
+      createdAt: now,
+    },
+  ];
+
+  const communityUpdates: CommunityUpdate[] = [
+    {
+      id: 'cccccccc-cccc-cccc-cccc-ccccccccccc1',
+      userId: DEMO_ALICE_ID,
+      authorName: 'Alice Chen',
+      bookId: books[2].id,
+      bookTitle: books[2].title,
+      kind: 'quote',
+      content: 'Focus on what lies within your own intention rather than external noise.',
+      reactionCount: 2,
+      createdAt: now,
+    },
+    {
+      id: 'cccccccc-cccc-cccc-cccc-ccccccccccc2',
+      userId: DEMO_BOB_ID,
+      authorName: 'Bob Patel',
+      bookId: books[5].id,
+      bookTitle: books[5].title,
+      kind: 'update',
+      content: 'Finished two 25-minute silent reading blocks using SQ3R notes today!',
+      reactionCount: 1,
+      createdAt: now,
+    },
+  ];
+
+  const semesterLists: SemesterList[] = [
+    {
+      id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+      userId: DEMO_ALICE_ID,
+      title: 'Fall Humanities Seminar',
+      term: 'Fall 2026',
+      bookIds: [books[0].id, books[1].id, books[2].id],
+      createdAt: now,
+    },
+  ];
+
   return {
     users,
     categories,
@@ -513,5 +569,9 @@ export function createInitialSeedState(): MockDbState {
     sessions,
     goals,
     reports,
+    bookClubs,
+    communityUpdates,
+    follows: [{ followerId: DEMO_ALICE_ID, followingId: DEMO_BOB_ID }],
+    semesterLists,
   };
 }

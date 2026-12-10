@@ -1,8 +1,10 @@
 import type {
   Book,
+  BookClub,
   Bookmark,
   BookshelfStatus,
   Category,
+  CommunityUpdate,
   DiscussionMessage,
   PresencePrivacy,
   Profile,
@@ -20,6 +22,7 @@ import type {
   RoomPresencePeer,
   RoomTheme,
   RoomVisibility,
+  SemesterList,
   UserBook,
 } from '@/types/domain';
 import type { AuthSession, IDataClient, RoomRealtimeCallbacks } from './client';
@@ -1175,5 +1178,147 @@ export class MockDataAdapter implements IDataClient {
     db.books.unshift(book);
     writeDb(db);
     return book;
+  }
+
+  // -------------------------------------------------------------------------
+  // Phase 4 & 5: Community & Semester Lists
+  // -------------------------------------------------------------------------
+
+  async listBookClubs(): Promise<BookClub[]> {
+    const db = readDb();
+    return db.bookClubs ?? [];
+  }
+
+  async createBookClub(
+    ownerId: string,
+    input: { name: string; description: string; bookId: string | null }
+  ): Promise<BookClub> {
+    const db = readDb();
+    const owner = db.users.find((u) => u.profile.id === ownerId);
+    const book = input.bookId ? db.books.find((b) => b.id === input.bookId) : null;
+    const club: BookClub = {
+      id: generateId(),
+      name: input.name.trim(),
+      description: input.description.trim(),
+      bookId: input.bookId,
+      bookTitle: book?.title ?? null,
+      ownerId,
+      ownerName: owner?.profile.displayName ?? 'Reader',
+      createdAt: new Date().toISOString(),
+    };
+    db.bookClubs = [club, ...(db.bookClubs ?? [])];
+    writeDb(db);
+    return club;
+  }
+
+  async listClubDiscussions(clubId: string): Promise<DiscussionMessage[]> {
+    return readDb().discussions.filter((d) => d.clubId === clubId);
+  }
+
+  async postClubDiscussion(
+    userId: string,
+    input: { clubId: string; chapterIndex: number | null; content: string }
+  ): Promise<DiscussionMessage> {
+    const db = readDb();
+    const user = db.users.find((u) => u.profile.id === userId);
+    const club = (db.bookClubs ?? []).find((c) => c.id === input.clubId);
+    const msg: DiscussionMessage = {
+      id: generateId(),
+      roomId: null,
+      clubId: input.clubId,
+      bookId: club?.bookId ?? null,
+      chapterIndex: input.chapterIndex,
+      userId,
+      authorName: user?.profile.displayName ?? 'Reader',
+      content: input.content.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    db.discussions.push(msg);
+    writeDb(db);
+    return msg;
+  }
+
+  async listCommunityUpdates(): Promise<CommunityUpdate[]> {
+    return readDb().communityUpdates ?? [];
+  }
+
+  async createCommunityUpdate(
+    userId: string,
+    input: { bookId: string | null; kind: 'update' | 'quote'; content: string }
+  ): Promise<CommunityUpdate> {
+    const db = readDb();
+    const user = db.users.find((u) => u.profile.id === userId);
+    const book = input.bookId ? db.books.find((b) => b.id === input.bookId) : null;
+    const item: CommunityUpdate = {
+      id: generateId(),
+      userId,
+      authorName: user?.profile.displayName ?? 'Reader',
+      bookId: input.bookId,
+      bookTitle: book?.title ?? null,
+      kind: input.kind,
+      content: input.content.trim(),
+      reactionCount: 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.communityUpdates = [item, ...(db.communityUpdates ?? [])];
+    writeDb(db);
+    return item;
+  }
+
+  async reactToUpdate(updateId: string): Promise<CommunityUpdate> {
+    const db = readDb();
+    const item = (db.communityUpdates ?? []).find((u) => u.id === updateId);
+    if (!item) throw new Error('Update not found.');
+    item.reactionCount += 1;
+    writeDb(db);
+    return item;
+  }
+
+  async listFollowingIds(userId: string): Promise<string[]> {
+    return (readDb().follows ?? [])
+      .filter((f) => f.followerId === userId)
+      .map((f) => f.followingId);
+  }
+
+  async toggleFollow(userId: string, targetUserId: string): Promise<boolean> {
+    if (userId === targetUserId) return false;
+    const db = readDb();
+    const follows = db.follows ?? [];
+    const idx = follows.findIndex(
+      (f) => f.followerId === userId && f.followingId === targetUserId
+    );
+    let nowFollowing: boolean;
+    if (idx >= 0) {
+      follows.splice(idx, 1);
+      nowFollowing = false;
+    } else {
+      follows.push({ followerId: userId, followingId: targetUserId });
+      nowFollowing = true;
+    }
+    db.follows = follows;
+    writeDb(db);
+    return nowFollowing;
+  }
+
+  async listSemesterLists(userId: string): Promise<SemesterList[]> {
+    return (readDb().semesterLists ?? []).filter((l) => l.userId === userId);
+  }
+
+  async createSemesterList(
+    userId: string,
+    input: { title: string; term: string; bookIds: string[] }
+  ): Promise<SemesterList> {
+    const db = readDb();
+    const list: SemesterList = {
+      id: generateId(),
+      userId,
+      title: input.title.trim(),
+      term: input.term.trim(),
+      bookIds: input.bookIds,
+      createdAt: new Date().toISOString(),
+    };
+    db.semesterLists = [list, ...(db.semesterLists ?? [])];
+    writeDb(db);
+    return list;
   }
 }

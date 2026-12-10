@@ -2,9 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   Book,
   BookChapter,
+  BookClub,
   Bookmark,
   BookshelfStatus,
   Category,
+  CommunityUpdate,
   DiscussionMessage,
   PresencePrivacy,
   Profile,
@@ -22,6 +24,7 @@ import type {
   RoomPresencePeer,
   RoomTheme,
   RoomVisibility,
+  SemesterList,
   UserBook,
 } from '@/types/domain';
 import type { AuthSession, IDataClient, RoomRealtimeCallbacks } from './client';
@@ -1079,5 +1082,237 @@ export class SupabaseDataAdapter implements IDataClient {
     const body = (await res.json()) as { book?: Record<string, unknown>; error?: { message: string } };
     if (!res.ok || !body.book) throw new Error(body.error?.message ?? 'Failed to import book.');
     return mapBook(body.book);
+  }
+
+  async listBookClubs(): Promise<BookClub[]> {
+    const { data, error } = await this.supabase
+      .from('book_clubs')
+      .select('*, books(title), profiles(display_name)')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((c) => ({
+      id: String(c.id),
+      name: String(c.name),
+      description: String(c.description ?? ''),
+      bookId: c.book_id ? String(c.book_id) : null,
+      bookTitle: (c.books as { title?: string } | null)?.title ?? null,
+      ownerId: String(c.owner_id),
+      ownerName: (c.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      createdAt: String(c.created_at),
+    }));
+  }
+
+  async createBookClub(
+    ownerId: string,
+    input: { name: string; description: string; bookId: string | null }
+  ): Promise<BookClub> {
+    const { data, error } = await this.supabase
+      .from('book_clubs')
+      .insert({
+        name: input.name,
+        description: input.description,
+        book_id: input.bookId,
+        owner_id: ownerId,
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'Failed to create book club.');
+    return {
+      id: String(data.id),
+      name: String(data.name),
+      description: String(data.description ?? ''),
+      bookId: data.book_id ? String(data.book_id) : null,
+      ownerId: String(data.owner_id),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listClubDiscussions(clubId: string): Promise<DiscussionMessage[]> {
+    const { data, error } = await this.supabase
+      .from('discussions')
+      .select('*, profiles(display_name)')
+      .eq('club_id', clubId)
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((m) => ({
+      id: String(m.id),
+      roomId: null,
+      clubId: String(m.club_id),
+      bookId: m.book_id ? String(m.book_id) : null,
+      chapterIndex: m.chapter_index !== null ? Number(m.chapter_index) : null,
+      userId: String(m.user_id),
+      authorName: (m.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      content: String(m.content),
+      createdAt: String(m.created_at),
+    }));
+  }
+
+  async postClubDiscussion(
+    userId: string,
+    input: { clubId: string; chapterIndex: number | null; content: string }
+  ): Promise<DiscussionMessage> {
+    const { data, error } = await this.supabase
+      .from('discussions')
+      .insert({
+        club_id: input.clubId,
+        chapter_index: input.chapterIndex,
+        user_id: userId,
+        content: input.content,
+      })
+      .select('*, profiles(display_name)')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'Failed to post discussion.');
+    return {
+      id: String(data.id),
+      roomId: null,
+      clubId: String(data.club_id),
+      bookId: null,
+      chapterIndex: data.chapter_index !== null ? Number(data.chapter_index) : null,
+      userId: String(data.user_id),
+      authorName: (data.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      content: String(data.content),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listCommunityUpdates(): Promise<CommunityUpdate[]> {
+    const { data, error } = await this.supabase
+      .from('community_updates')
+      .select('*, profiles(display_name), books(title)')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((u) => ({
+      id: String(u.id),
+      userId: String(u.user_id),
+      authorName: (u.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      bookId: u.book_id ? String(u.book_id) : null,
+      bookTitle: (u.books as { title?: string } | null)?.title ?? null,
+      kind: u.kind === 'quote' ? 'quote' : 'update',
+      content: String(u.content),
+      reactionCount: Number(u.reaction_count ?? 0),
+      createdAt: String(u.created_at),
+    }));
+  }
+
+  async createCommunityUpdate(
+    userId: string,
+    input: { bookId: string | null; kind: 'update' | 'quote'; content: string }
+  ): Promise<CommunityUpdate> {
+    const { data, error } = await this.supabase
+      .from('community_updates')
+      .insert({
+        user_id: userId,
+        book_id: input.bookId,
+        kind: input.kind,
+        content: input.content,
+      })
+      .select('*, profiles(display_name), books(title)')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'Failed to publish update.');
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      authorName: (data.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      bookId: data.book_id ? String(data.book_id) : null,
+      bookTitle: (data.books as { title?: string } | null)?.title ?? null,
+      kind: data.kind === 'quote' ? 'quote' : 'update',
+      content: String(data.content),
+      reactionCount: Number(data.reaction_count ?? 0),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async reactToUpdate(updateId: string): Promise<CommunityUpdate> {
+    const { data: current } = await this.supabase
+      .from('community_updates')
+      .select('reaction_count')
+      .eq('id', updateId)
+      .single();
+    const { data, error } = await this.supabase
+      .from('community_updates')
+      .update({ reaction_count: Number(current?.reaction_count ?? 0) + 1 })
+      .eq('id', updateId)
+      .select('*, profiles(display_name), books(title)')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'Failed to react.');
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      authorName: (data.profiles as { display_name?: string } | null)?.display_name ?? 'Reader',
+      bookId: data.book_id ? String(data.book_id) : null,
+      bookTitle: (data.books as { title?: string } | null)?.title ?? null,
+      kind: data.kind === 'quote' ? 'quote' : 'update',
+      content: String(data.content),
+      reactionCount: Number(data.reaction_count ?? 0),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listFollowingIds(userId: string): Promise<string[]> {
+    const { data, error } = await this.supabase
+      .from('follows')
+      .select('following_id')
+      .eq('follower_id', userId);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((f) => String(f.following_id));
+  }
+
+  async toggleFollow(userId: string, targetUserId: string): Promise<boolean> {
+    const { data: existing } = await this.supabase
+      .from('follows')
+      .select('id')
+      .eq('follower_id', userId)
+      .eq('following_id', targetUserId)
+      .maybeSingle();
+    if (existing) {
+      await this.supabase.from('follows').delete().eq('id', existing.id);
+      return false;
+    }
+    await this.supabase
+      .from('follows')
+      .insert({ follower_id: userId, following_id: targetUserId });
+    return true;
+  }
+
+  async listSemesterLists(userId: string): Promise<SemesterList[]> {
+    const { data, error } = await this.supabase
+      .from('semester_lists')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((l) => ({
+      id: String(l.id),
+      userId: String(l.user_id),
+      title: String(l.title),
+      term: String(l.term ?? ''),
+      bookIds: Array.isArray(l.book_ids) ? (l.book_ids as string[]) : [],
+      createdAt: String(l.created_at),
+    }));
+  }
+
+  async createSemesterList(
+    userId: string,
+    input: { title: string; term: string; bookIds: string[] }
+  ): Promise<SemesterList> {
+    const { data, error } = await this.supabase
+      .from('semester_lists')
+      .insert({
+        user_id: userId,
+        title: input.title,
+        term: input.term,
+        book_ids: input.bookIds,
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'Failed to create list.');
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      title: String(data.title),
+      term: String(data.term ?? ''),
+      bookIds: Array.isArray(data.book_ids) ? (data.book_ids as string[]) : [],
+      createdAt: String(data.created_at),
+    };
   }
 }

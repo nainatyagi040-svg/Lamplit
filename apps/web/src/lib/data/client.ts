@@ -1,8 +1,10 @@
 import type {
   Book,
+  BookClub,
   Bookmark,
   BookshelfStatus,
   Category,
+  CommunityUpdate,
   DiscussionMessage,
   PresencePrivacy,
   Profile,
@@ -20,6 +22,7 @@ import type {
   RoomPresencePeer,
   RoomTheme,
   RoomVisibility,
+  SemesterList,
   UserBook,
 } from '@/types/domain';
 
@@ -211,6 +214,31 @@ export interface IDataClient {
       contentText: string;
     }
   ): Promise<Book>;
+
+  // Phase 4 & 5: Community & Semester Lists
+  listBookClubs(): Promise<BookClub[]>;
+  createBookClub(
+    ownerId: string,
+    input: { name: string; description: string; bookId: string | null }
+  ): Promise<BookClub>;
+  listClubDiscussions(clubId: string): Promise<DiscussionMessage[]>;
+  postClubDiscussion(
+    userId: string,
+    input: { clubId: string; chapterIndex: number | null; content: string }
+  ): Promise<DiscussionMessage>;
+  listCommunityUpdates(): Promise<CommunityUpdate[]>;
+  createCommunityUpdate(
+    userId: string,
+    input: { bookId: string | null; kind: 'update' | 'quote'; content: string }
+  ): Promise<CommunityUpdate>;
+  reactToUpdate(updateId: string): Promise<CommunityUpdate>;
+  listFollowingIds(userId: string): Promise<string[]>;
+  toggleFollow(userId: string, targetUserId: string): Promise<boolean>;
+  listSemesterLists(userId: string): Promise<SemesterList[]>;
+  createSemesterList(
+    userId: string,
+    input: { title: string; term: string; bookIds: string[] }
+  ): Promise<SemesterList>;
 }
 
 /**

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { PlaceholderPage } from '@/components/layout/PlaceholderPage';
 import { AdminModerationPage } from '@/features/admin/AdminModerationPage';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { CommunityPage } from '@/features/community/CommunityPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { BookDetailsPage } from '@/features/library/BookDetailsPage';
 import { ExploreLibraryPage } from '@/features/library/ExploreLibraryPage';
@@ -53,16 +53,7 @@ export function App() {
               <Route path="/rooms/join/:code" element={<JoinRoomByCodePage />} />
               <Route path="/rooms/:roomId" element={<RoomViewPage />} />
               <Route path="/progress" element={<MyProgressPage />} />
-              <Route
-                path="/community"
-                element={
-                  <PlaceholderPage
-                    title="Community"
-                    description="Book clubs, chapter discussions, and reading partners are scheduled for Phase 4."
-                    phase="Phase 4: Social Community (Optional)"
-                  />
-                }
-              />
+              <Route path="/community" element={<CommunityPage />} />
               <Route path="/settings" element={<ProfileSettingsPage />} />
               <Route
                 path="/admin"
