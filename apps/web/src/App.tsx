@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { PlaceholderPage } from '@/components/layout/PlaceholderPage';
+import { AdminModerationPage } from '@/features/admin/AdminModerationPage';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
@@ -12,6 +13,10 @@ import { ExploreLibraryPage } from '@/features/library/ExploreLibraryPage';
 import { MyBooksPage } from '@/features/library/MyBooksPage';
 import { ReaderPage } from '@/features/library/ReaderPage';
 import { ProfileSettingsPage } from '@/features/profile/ProfileSettingsPage';
+import { MyProgressPage } from '@/features/progress/MyProgressPage';
+import { JoinRoomByCodePage } from '@/features/rooms/JoinRoomByCodePage';
+import { ReadingRoomsPage } from '@/features/rooms/ReadingRoomsPage';
+import { RoomViewPage } from '@/features/rooms/RoomViewPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,26 +49,10 @@ export function App() {
               <Route path="/library/:bookId" element={<BookDetailsPage />} />
               <Route path="/library/:bookId/read" element={<ReaderPage />} />
               <Route path="/my-books" element={<MyBooksPage />} />
-              <Route
-                path="/rooms"
-                element={
-                  <PlaceholderPage
-                    title="Reading Rooms"
-                    description="Silent Together virtual rooms, live presence, and shared timer arrive in Phase 3."
-                    phase="Phase 3: Virtual Reading Rooms"
-                  />
-                }
-              />
-              <Route
-                path="/progress"
-                element={
-                  <PlaceholderPage
-                    title="My Progress"
-                    description="Reading session history and goals arrive in Phase 3."
-                    phase="Phase 3: Reading Progress"
-                  />
-                }
-              />
+              <Route path="/rooms" element={<ReadingRoomsPage />} />
+              <Route path="/rooms/join/:code" element={<JoinRoomByCodePage />} />
+              <Route path="/rooms/:roomId" element={<RoomViewPage />} />
+              <Route path="/progress" element={<MyProgressPage />} />
               <Route
                 path="/community"
                 element={
@@ -79,11 +68,7 @@ export function App() {
                 path="/admin"
                 element={
                   <ProtectedRoute requireAdmin>
-                    <PlaceholderPage
-                      title="Moderation & Admin"
-                      description="Moderation queue and public-domain book import arrive in Phase 3."
-                      phase="Phase 3: Moderation & Admin"
-                    />
+                    <AdminModerationPage />
                   </ProtectedRoute>
                 }
               />
