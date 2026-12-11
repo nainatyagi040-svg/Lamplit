@@ -73,6 +73,7 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-sans)'],
         serif: ['var(--font-serif)'],
+        cursive: ['var(--font-cursive)'],
         mono: ['var(--font-mono)'],
       },
     },

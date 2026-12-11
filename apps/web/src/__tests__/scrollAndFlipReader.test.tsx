@@ -30,10 +30,14 @@ describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () 
     expect(fast.neckWidth).toBe(8);
   });
 
-  it('renders CoffeePour with tilted ceramic pot source and simplified flat mode', () => {
+  it('renders CoffeePour with tilted ceramic pot source on Dashboard and calmLiquidOnly elsewhere', () => {
     const { rerender } = render(<CoffeePour />);
     expect(screen.getByTestId('coffee-pour-layer')).toBeInTheDocument();
     expect(screen.getByTestId('coffee-pot-source')).toBeInTheDocument();
+
+    rerender(<CoffeePour calmLiquidOnly />);
+    expect(screen.getByTestId('coffee-pour-layer')).toBeInTheDocument();
+    expect(screen.queryByTestId('coffee-pot-source')).not.toBeInTheDocument();
 
     rerender(<CoffeePour simplified />);
     expect(screen.queryByTestId('coffee-pour-layer')).not.toBeInTheDocument();
@@ -88,8 +92,9 @@ describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () 
     expect(screen.getByText('Pride and Prejudice')).toBeInTheDocument();
   });
 
-  it('controls BackgroundAudioPlayer and pauses automatically in Silent Rooms', async () => {
+  it('controls BackgroundAudioPlayer, displays steaming cup icon, and pauses in Silent Rooms', async () => {
     render(<BackgroundAudioPlayer />);
+    expect(screen.getByTestId('steaming-coffee-cup')).toBeInTheDocument();
     const toggleBtn = screen.getByRole('button', { name: /ambient reading music/i });
     expect(toggleBtn).toBeInTheDocument();
 

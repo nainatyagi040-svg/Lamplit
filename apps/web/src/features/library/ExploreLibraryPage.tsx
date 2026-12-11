@@ -35,11 +35,14 @@ export function ExploreLibraryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
         <div>
-          <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">Explore Library</h2>
-          <p data-submerge="" className="text-sm text-muted-foreground">
+          <h2 className="text-2xl font-semibold tracking-tight">Explore Library</h2>
+          <p className="text-sm text-muted-foreground">
             Browse public-domain classics and open-license student study guides.
+          </p>
+          <p className="font-cursive font-medium text-lg text-mocha dark:text-[#f3e9dc] mt-0.5">
+            Brew a cup, find your next chapter.
           </p>
         </div>
 
@@ -78,7 +81,7 @@ export function ExploreLibraryPage() {
             id="category-filter"
             value={categorySlug}
             onChange={(e) => setCategorySlug(e.target.value)}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-3 py-1 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="all">All Categories</option>
             {categories.map((cat) => (

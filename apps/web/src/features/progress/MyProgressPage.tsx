@@ -152,9 +152,9 @@ export function MyProgressPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">My Progress</h2>
-        <p data-submerge="" className="text-sm text-muted-foreground">
+      <div className="rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
+        <h2 className="text-2xl font-semibold tracking-tight">My Progress</h2>
+        <p className="text-sm text-muted-foreground">
           Track reading sessions, daily habit streaks, Pomodoro focus blocks, and semester lists.
         </p>
       </div>

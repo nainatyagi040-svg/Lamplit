@@ -41,6 +41,7 @@ export function AppShell() {
   const { activeSection, scrollToSection } = useScrollSection();
 
   const isWorkspaceRoute = WORKSPACE_PATHS.has(location.pathname);
+  const isDashboardRoute = location.pathname === '/' || location.pathname === '/dashboard';
   const isDistractionFreeFocusRoute =
     location.pathname.includes('/read') ||
     (location.pathname.startsWith('/rooms/') && location.pathname !== '/rooms');
@@ -68,12 +69,25 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground relative lamplit-grain">
-      {/* Scroll-driven CoffeePour canvas backdrop (simplified flat tint in reader & live rooms) */}
-      <CoffeePour simplified={isDistractionFreeFocusRoute} />
+    <div className="min-h-screen flex flex-col bg-background text-foreground relative lamplit-grain transition-colors duration-300">
+      {/* Subtle top lamp glow in dark mode */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-80 z-0 hidden dark:block"
+        style={{
+          background:
+            'radial-gradient(ellipse 65% 80% at 50% 0%, rgba(201, 149, 90, 0.07) 0%, transparent 75%)',
+        }}
+      />
+
+      {/* Scroll-driven CoffeePour backdrop (z-index 0 behind all page content; kettle only on Dashboard) */}
+      <CoffeePour
+        simplified={isDistractionFreeFocusRoute}
+        calmLiquidOnly={!isDashboardRoute}
+      />
 
       {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[color:var(--surface-border)] bg-[var(--navbar-glass)] backdrop-blur-md transition-colors duration-300">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             to="/#dashboard"
@@ -222,8 +236,8 @@ export function AppShell() {
         )}
       </header>
 
-      {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pb-16 pt-4">
+      {/* Main Content (z-index 1 above CoffeePour z-index 0) */}
+      <main className="relative z-[1] flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pb-16 pt-4">
         <Outlet />
       </main>
 
@@ -231,7 +245,7 @@ export function AppShell() {
       <BackgroundAudioPlayer />
 
       {/* Espresso Footer */}
-      <footer className="relative z-10 border-t bg-espresso text-cream">
+      <footer className="relative z-[1] border-t border-[color:var(--surface-border)] bg-espresso dark:bg-[#1c1917] text-cream transition-colors duration-300">
         <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-caramel" aria-hidden="true" />

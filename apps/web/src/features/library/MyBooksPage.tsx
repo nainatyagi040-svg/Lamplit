@@ -39,10 +39,10 @@ export function MyBooksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
         <div>
-          <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">My Books</h2>
-          <p data-submerge="" className="text-sm text-muted-foreground">
+          <h2 className="text-2xl font-semibold tracking-tight">My Books</h2>
+          <p className="text-sm text-muted-foreground">
             Track your personal bookshelf and reading progress.
           </p>
         </div>

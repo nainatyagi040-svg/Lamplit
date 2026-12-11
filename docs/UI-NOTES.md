@@ -1,53 +1,39 @@
 # Lamplit — UI & Design Token Notes
 
-Lamplit uses a warm coffee-house aesthetic (`#faf5ec` cream, `#eadbc8` latte, `#a06e3f`/`#a8703a` caramel brown, `#2b1608`/`#3b2418` espresso) with a 100vh warm lamp Hero, real book cover imagery, a scroll-driven `<CoffeePour />` canvas splash effect, soothing ambient background audio, and a two-page Book Flip Reader.
+Lamplit pairs a warm cream/espresso light theme with a calm warm-charcoal dark mode, frosted opaque-glass surfaces for guaranteed WCAG AA readability, a 100vh lamp Hero, Caveat cursive micro-copy, real Project Gutenberg/Open Library covers, a spout-anchored `<CoffeePour />` canvas, and a floating ambient audio control with a steaming cup icon.
 
 ---
 
 ## 1. Design Tokens & Typography (`apps/web/src/index.css` & `tailwind.config.ts`)
 
-All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`** (plus `--*-rgb` triplets) and are mapped in **`apps/web/tailwind.config.ts`**.
+### Light Mode Tokens
+- `--cream`: `#FAF5EC` (page background), `--surface-glass`: `rgba(255, 250, 242, 0.92)` with `backdrop-blur-[8px]` and `--surface-border`: `rgba(123, 82, 57, 0.16)`
+- `--foreground`: `#3B2418` (`13.92:1` on `#FFFAF2`), `--muted-foreground`: `#6B4730` (`7.87:1` on `#FFFAF2`)
+- `--caramel`: `#A06E3F` (buttons, active nav pill), `--mocha`: `#7B5239` (headings, icons), `--foam`: `#D9B88A`
 
-### Palette & WCAG AA Contrast
-- `--cream`: `#FAF5EC` (page background, steamed-milk surface)
-- `--latte`: `#EADBC8` (frosted cards at 20% alpha with `backdrop-blur-[4px]`)
-- `--oat`: `#D9C3A5` (borders, dividers)
-- `--foam`: `#D9B88A` (crema foam layer on coffee surface)
-- `--caramel`: `#A06E3F` (primary buttons, links, active nav; darkened from `#B9824F` for WCAG AA contrast with `--cream` text)
-- `--mocha`: `#7B5239` (headings, icons)
-- `--coffee`: `#5A3A29` (main coffee body)
-- `--espresso`: `#3B2418` & `--espresso-deep`: `#2B1608` (body text, deep coffee pour gradient, footer)
-- `--sage-accent`: `#8A9A7B` (online presence dots, earned milestone badges)
+### Soothing Dark Mode Tokens (`.dark`, `300ms` smooth transition)
+- Page background: `#1c1917` → `#231d1a` subtle vertical gradient (grain overlay removed in dark mode)
+- `--surface-glass`: `rgba(38, 32, 30, 0.92)` (`--card`: `#2a2320`), `--surface-border`: `rgba(255, 235, 210, 0.08)`
+- `--foreground`: `#f3e9dc` (`14.57:1` on `#1c1917`, `12.87:1` on `#2a2320`)
+- `--muted-foreground`: `#bfae9b` (`8.11:1` on `#1c1917`, `7.17:1` on `#2a2320`)
+- `--primary`: muted amber `#c9955a` with `#1c1917` text (`6.60:1`)
 
----
-
-## 2. 100vh Hero & Scroll Reveal (`DashboardPage.tsx`)
-
-- Full-viewport hero (`min-h-[calc(100vh-5rem)]`) centering `"Lamplit"` (`clamp(64px, 11vw, 140px)` serif) and `"Read. Connect. Grow."` over a breathing warm lamp radial glow (`.lamplit-lamp-glow`), with an animated `"Scroll down"` cue at the bottom.
-- Dashboard overview cards appear below the hero using `framer-motion` `whileInView` (`viewport={{ once: true }}`).
+### Typography
+- Headings: **`--font-serif`** (`Lora`)
+- Body/UI: **`--font-sans`** (`Inter`)
+- Cursive accents: **`--font-cursive`** (`Caveat`, `font-display: swap`) — Hero tagline `"A cup of coffee, a page at a time."` (1.6s handwriting reveal), Explore Library `"Brew a cup, find your next chapter."`, and Reading Rooms `"Grab your coffee, find your quiet corner."`.
 
 ---
 
-## 3. Book Covers (`BookCover.tsx`)
+## 2. Layering & `<CoffeePour />` (`apps/web/src/components/effects/CoffeePour.tsx`)
 
-- Seeded with real Project Gutenberg public-domain cover URLs (`pg1342`, `pg84`, `pg11`, `pg132`, `pg2680`) and Open Library ISBN lookup (`https://covers.openlibrary.org/b/isbn/{ISBN}-L.jpg?default=false`), with automatic `onError` fallback to the styled Lamplit placeholder.
-- Uses `2:3` aspect ratio (`aspect-[2/3]`), `6px` rounded corners, left book-spine shadow, soft espresso drop shadow, `loading="lazy"`, and subtle 3D tilt + lift on hover.
-
----
-
-## 4. `<CoffeePour />` & `<LiquidLayer />` (`apps/web/src/components/effects/`)
-
-- `<CoffeePour />` (`position: fixed; inset: 0; pointer-events: none; z-[5]`) sits strictly behind the navbar (`z-40`) and page content (`z-10`), using `framer-motion` `useScroll` + `useTransform` and a single capped-DPR (`<= 2`) `<canvas>`:
-  - **Visible source**: A tilted ceramic coffee pot SVG (`coffee-pot-source`) peeks in from the top-right edge (`-20deg` rest tilting smoothly to `-38deg` while pouring) with a gentle `1.6px` sway.
-  - **Tapered parabolic stream**: Starts only when scrolling (extending over `~0.6s`, thinning out and stopping after `~1s` idle), tapering from `10–14px` at the spout down to `6–8px` mid-fall, then widening into a rounded splash cap (`#2b1608` → `#a8703a` gradient, `0.9` opacity, glossy left highlight, plus SVG `#lamplit-gooey` detached droplets).
-  - **Impact & liquid**: 2-wave rising pool with `#d9b88a` crema foam crest swirling around impact, `5–12` crown splash droplets with gravity, expanding ripple rings, sinking/rising impact bubbles, and soft steam wisps.
-  - Pauses when `document.hidden` is true, renders a static ceramic pot and coffee pool (no stream) under `prefers-reduced-motion: reduce`, switches to darker tones in `.dark` mode, and simplifies to a flat tint inside the Reader and Live Rooms.
-- `<LiquidLayer />` (`level`, `waveAmplitude`, `colors`, `bubbleCount`, `simplified`, `disabled`) remains available alongside `updateSubmergedElements` for `--fg-current` color flipping and `--split-y` waterline split headings.
+- `<CoffeePour />` is fixed at **`z-0`** (`pointer-events: none`), while `<main>` and `<footer>` sit at **`z-[1]`** and the sticky navbar sits at **`z-40`**.
+- **Kettle & Spout Tracking**: On the Dashboard (`/` and `/dashboard`), the ceramic kettle SVG sits at the top-right corner (`coffee-pot-source`) and tilts from `-16deg` (idle) to `-40deg` (pouring) when scrolling. Its `<circle ref={spoutAnchorRef}>` is transformed via `getScreenCTM()` so the stream starts precisely inside the spout mouth across resizes and sway motion.
+- **Draw Order**: `<canvas>` (stream + waves + splashes + bubbles + steam) renders before the kettle SVG so the spout mouth overlaps the stream start and coffee visibly emerges from it.
+- **Calm Non-Dashboard Mode (`calmLiquidOnly`)**: Other routes hide the kettle and stream and render only the soft ambient liquid (`0.58–0.64` opacity; dark roast `#3a2616`→`#5a3b22` with `#8a6a48` foam in dark mode). Inside the Book Reader and Live Reading Rooms, `simplified` renders a flat low-opacity tint.
 
 ---
 
-## 5. Soothing Background Audio (`BackgroundAudioPlayer.tsx`)
+## 3. Soothing Background Audio & Steaming Cup (`BackgroundAudioPlayer.tsx`)
 
-- Floating bottom-left button with hover/focus mini volume slider (`default 0.25`) and optional Cafe/Rain ambience toggle (`/audio/rain.mp3` at `0.1`).
-- Auto-starts `/audio/lamplit-ambient.mp3` (CC0 synthesized ambient loop; replaceable with any Pixabay/FMA CC0 track) on the user's first `click`, `scroll`, or `keydown` with a `3s` fade-in, persisting preferences in `localStorage`.
-- Automatically pauses when entering a Silent Reading Room (`lamplit:room-mode`) and resumes when leaving.
+- Bottom-left floating control features a tiny steaming ceramic cup (`steaming-coffee-cup`) beside the round music button, hover/focus mini volume slider (`default 0.25`), and Cafe/Rain toggle (`/audio/rain.mp3` at `0.1`), auto-pausing inside Silent Reading Rooms.

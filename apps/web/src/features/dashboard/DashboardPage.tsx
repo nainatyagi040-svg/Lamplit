@@ -51,23 +51,16 @@ export function DashboardPage() {
         />
 
         <div className="relative z-10 space-y-4">
-          <h1
-            data-submerge-split=""
-            className="font-serif font-bold tracking-tight leading-none text-[clamp(64px,11vw,140px)]"
-          >
+          <h1 className="font-serif font-bold tracking-tight leading-none text-[clamp(64px,11vw,140px)]">
             Lamplit
           </h1>
-          <p
-            data-submerge=""
-            className="text-base sm:text-xl tracking-wide text-muted-foreground font-serif"
-          >
-            Read. Connect. Grow.
+          <p className="font-cursive font-medium text-[clamp(22px,3vw,34px)] tracking-wide text-mocha dark:text-[#f3e9dc] lamplit-handwrite inline-block">
+            A cup of coffee, a page at a time.
           </p>
         </div>
 
         <a
           href="#dashboard-overview"
-          data-submerge=""
           className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-xs uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
         >
           <span>Scroll down</span>
@@ -84,12 +77,12 @@ export function DashboardPage() {
         transition={{ duration: 0.45, ease: 'easeOut' }}
         className="space-y-6 scroll-mt-24"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
           <div>
-            <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">
+            <h2 className="text-2xl font-semibold tracking-tight">
               Welcome back, {profile?.displayName}
             </h2>
-            <p data-submerge="" className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {profile?.institution ? `${profile.institution} · ` : ''}
               Read. Connect. Grow.
             </p>

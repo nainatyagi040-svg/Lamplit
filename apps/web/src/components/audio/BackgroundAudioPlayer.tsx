@@ -198,6 +198,52 @@ export function BackgroundAudioPlayer() {
       <audio ref={ambientRef} src={AMBIENT_SRC} preload="none" />
       <audio ref={rainRef} src={RAIN_SRC} preload="none" />
 
+      {/* Tiny user cup icon with animated steam wisps beside the music button */}
+      <div
+        data-testid="steaming-coffee-cup"
+        aria-hidden="true"
+        className="flex items-center justify-center h-9 w-9 rounded-full border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] shadow-espresso"
+      >
+        <svg viewBox="0 0 28 28" className="h-5 w-5 overflow-visible">
+          <path
+            d="M 9 8 Q 8 5 10 3"
+            fill="none"
+            stroke="var(--mocha)"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            className="lamplit-cup-steam-1"
+          />
+          <path
+            d="M 14 7 Q 13 4 15 2"
+            fill="none"
+            stroke="var(--mocha)"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            className="lamplit-cup-steam-2"
+          />
+          <path
+            d="M 19 8 Q 18 5 20 3"
+            fill="none"
+            stroke="var(--mocha)"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            className="lamplit-cup-steam-3"
+          />
+          <path
+            d="M 7 12 H 20 V 18 C 20 21 17 23 13.5 23 C 10 23 7 21 7 18 Z"
+            fill="var(--caramel)"
+            stroke="var(--mocha)"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M 20 13.5 H 22 C 23.5 13.5 24 14.5 24 16 C 24 17.5 23.5 18.5 22 18.5 H 20"
+            fill="none"
+            stroke="var(--mocha)"
+            strokeWidth="1.5"
+          />
+        </svg>
+      </div>
+
       <Button
         type="button"
         size="icon"
