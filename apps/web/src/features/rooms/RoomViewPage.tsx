@@ -17,6 +17,7 @@ import {
   Users,
   VolumeX,
 } from 'lucide-react';
+import { dispatchRoomAudioMode } from '@/components/audio/BackgroundAudioPlayer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -150,6 +151,15 @@ export function RoomViewPage() {
       unsubscribe();
     };
   }, [dataClient, privacyMode, profile, room?.id, room?.hostId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pause background ambient music while inside a Silent Reading room, resume on leave/discussion
+  useEffect(() => {
+    if (!room) return;
+    dispatchRoomAudioMode(room.mode);
+    return () => {
+      dispatchRoomAudioMode(null);
+    };
+  }, [room?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Shared timer 1-second local tick synchronized against timerStartedAt
   useEffect(() => {

@@ -1,54 +1,53 @@
 # Lamplit — UI & Design Token Notes
 
-Lamplit uses a warm coffee-house aesthetic (`--cream`, `--latte`, `--oat`, `--caramel`, `--mocha`, `--coffee`, `--espresso`, `--sage-accent`) with a scroll-first workspace, a realistic `<LiquidLayer />` coffee-pour scroll effect, submerged text flipping, and a two-page Book Flip Reader.
+Lamplit uses a warm coffee-house aesthetic (`#faf5ec` cream, `#eadbc8` latte, `#a06e3f`/`#a8703a` caramel brown, `#2b1608`/`#3b2418` espresso) with a 100vh warm lamp Hero, real book cover imagery, a scroll-driven `<CoffeePour />` canvas splash effect, soothing ambient background audio, and a two-page Book Flip Reader.
 
 ---
 
 ## 1. Design Tokens & Typography (`apps/web/src/index.css` & `tailwind.config.ts`)
 
-All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`** (plus RGB triplets `--*-rgb` for Tailwind opacity modifiers) and are mapped in **`apps/web/tailwind.config.ts`**. Never hardcode colors or fonts in components.
+All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`** (plus `--*-rgb` triplets) and are mapped in **`apps/web/tailwind.config.ts`**.
 
-### Coffee-House Palette & WCAG AA Contrast
-- `--cream`: `#FBF5EC` (page background, steamed-milk surface; `--background`)
-- `--latte`: `#EADBC8` (semi-transparent frosted cards/surfaces at 20% alpha with `backdrop-blur-[4px]`)
-- `--oat`: `#D9C3A5` (borders, dividers, subtle fills; `--border`, `--muted`)
-- `--caramel`: `#A06E3F` (primary buttons, active nav, surface of coffee gradient; darkened from `#B9824F` after WCAG AA contrast check with `--cream` text)
-- `--mocha`: `#7B5239` (headings, icons, middle coffee wave; `6.23:1` on `--cream`)
-- `--coffee`: `#5A3A29` (main coffee body & back wave; `9.35:1` with `--cream`)
-- `--espresso`: `#3B2418` (body text on light, front coffee wave, deep bottom gradient, footer; `13.35:1` on `--cream`)
-- `--sage-accent`: `#8A9A7B` (small accents only: online presence dots, success badges; `4.81:1` with `--espresso` text)
-- `--fg-current` / `--border-current`: CSS variables updated dynamically on `[data-submerge]` elements so submerged cards, buttons, borders, and text flip smoothly to `--cream` (`5.79:1` on frosted `--latte/20` over `--coffee`, `9.35:1`–`13.35:1` directly over `--coffee`/`--espresso`).
-
-### Reading Room & Reader Themes
-- `[data-room-theme="..."]` in `index.css` defines the 5 swappable Reading Room themes: `cozy_library`, `rainy_day`, `midnight_library` (soft `--espresso` with `--cream` text), `vintage_library`, and `modern_study`.
-- `[data-reader-theme="..."]` defines `light`, `sepia`, and `night`.
+### Palette & WCAG AA Contrast
+- `--cream`: `#FAF5EC` (page background, steamed-milk surface)
+- `--latte`: `#EADBC8` (frosted cards at 20% alpha with `backdrop-blur-[4px]`)
+- `--oat`: `#D9C3A5` (borders, dividers)
+- `--foam`: `#D9B88A` (crema foam layer on coffee surface)
+- `--caramel`: `#A06E3F` (primary buttons, links, active nav; darkened from `#B9824F` for WCAG AA contrast with `--cream` text)
+- `--mocha`: `#7B5239` (headings, icons)
+- `--coffee`: `#5A3A29` (main coffee body)
+- `--espresso`: `#3B2418` & `--espresso-deep`: `#2B1608` (body text, deep coffee pour gradient, footer)
+- `--sage-accent`: `#8A9A7B` (online presence dots, earned milestone badges)
 
 ---
 
-## 2. `<LiquidLayer />` (`apps/web/src/components/effects/LiquidLayer.tsx`)
+## 2. 100vh Hero & Scroll Reveal (`DashboardPage.tsx`)
 
-The page behaves like a glass filling with coffee as the user scrolls (`z-index: 0; pointer-events: none`), while transparent page sections and frosted translucent cards sit above (`z-index: 10`).
-
-### Tunable Props
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `level` | `number` (`0–0.85`) | scroll-driven (`0.08–0.85`) | Optional controlled fill ratio override. When omitted, tracks smoothed scroll progress via exponential lerp. |
-| `waveAmplitude` | `number` (`6–18`) | `10` | Base wave height in px. Increases slightly with scroll velocity ("sloshing") and eases back to calm. |
-| `colors` | `LiquidLayerColors` | CSS tokens | Override `{ surface, mid, deep, crema, middleWave }` (`--caramel`, `--coffee`, `--espresso`, `--cream`, `--mocha`). |
-| `bubbleCount` | `number` (`0–30`) | `26` | Rising `2–6px` bubbles/specks drawn on a DPR-capped (`<= 1.5`) `<canvas>` strictly below the waterline. |
-| `simplified` | `boolean` | `false` | Renders a calm flat coffee tint (`bg-coffee/[0.06]`) with no waves, bubbles, or text flipping inside the Reader and Live Rooms. |
-| `disabled` | `boolean` | `false` | Completely hides the layer. |
-
-### Visual & Performance Details
-- **Three layered waves**: Back wave (`--coffee`, 35%), Middle wave (`--mocha`, 50%, opposite direction), Front wave (`--espresso`, 70%) with a `6px` `--cream` **"crema" foam crest** and `2px` specular meniscus line.
-- **Surface refraction strip**: A `28px` strip positioned at the waterline uses an SVG `feTurbulence` + `feDisplacementMap` (`scale="4"`) filter only at the surface.
-- **Submerged color flip & split headings**: Throttled rAF checks `[data-submerge]` vertical centers against `surfaceY`, and sets `--split-y` on `[data-submerge-split]` headings crossing the waterline using `background-clip: text`.
-- **Adaptive FPS & Reduced Motion**: Automatically pauses when `document.hidden`, degrades waves/bubbles/displacement if FPS drops, and under `prefers-reduced-motion: reduce` renders a static partial fill (`24%`) with instant scroll color flips and zero wave/bubble/intro motion.
+- Full-viewport hero (`min-h-[calc(100vh-5rem)]`) centering `"Lamplit"` (`clamp(64px, 11vw, 140px)` serif) and `"Read. Connect. Grow."` over a breathing warm lamp radial glow (`.lamplit-lamp-glow`), with an animated `"Scroll down"` cue at the bottom.
+- Dashboard overview cards appear below the hero using `framer-motion` `whileInView` (`viewport={{ once: true }}`).
 
 ---
 
-## 3. Book Flip Reader (`BookFlipReader.tsx` & `pagination.ts`)
+## 3. Book Covers (`BookCover.tsx`)
 
-- Code-split via `React.lazy` in `ReaderPage.tsx`.
-- `pagination.ts` recomputes page breaks on container resize (`ResizeObserver`) and `fontSize` / `lineHeight` changes.
-- Two-page spread on desktop (`>= 768px`), single page on mobile, with click/drag/swipe/arrow-key navigation and a plain **Scroll Mode** fallback toggle.
+- Seeded with real Project Gutenberg public-domain cover URLs (`pg1342`, `pg84`, `pg11`, `pg132`, `pg2680`) and Open Library ISBN lookup (`https://covers.openlibrary.org/b/isbn/{ISBN}-L.jpg?default=false`), with automatic `onError` fallback to the styled Lamplit placeholder.
+- Uses `2:3` aspect ratio (`aspect-[2/3]`), `6px` rounded corners, left book-spine shadow, soft espresso drop shadow, `loading="lazy"`, and subtle 3D tilt + lift on hover.
+
+---
+
+## 4. `<CoffeePour />` & `<LiquidLayer />` (`apps/web/src/components/effects/`)
+
+- `<CoffeePour />` (`position: fixed; inset: 0; pointer-events: none; z-[5]`) uses `framer-motion` `useScroll` + `useTransform` and a single capped-DPR (`<= 2`) `<canvas>` plus an SVG `#lamplit-gooey` (`feGaussianBlur` + `feColorMatrix`) stream merge layer:
+  - Wobbling curved coffee stream from top (`#2b1608` → `#a8703a`) scaling in thickness with scroll progress.
+  - 2-wave rising coffee pool with `#d9b88a` crema foam crest & glossy specular highlight.
+  - Gravity splash droplets (20–40) + expanding surface ripples at the stream impact point, rising bubbles, and drifting steam wisps.
+  - Pauses when `document.hidden` is true, renders a static frame under `prefers-reduced-motion: reduce`, switches to darker tones in `.dark` mode, and simplifies to a flat tint inside the Reader and Live Rooms.
+- `<LiquidLayer />` (`level`, `waveAmplitude`, `colors`, `bubbleCount`, `simplified`, `disabled`) remains available alongside `updateSubmergedElements` for `--fg-current` color flipping and `--split-y` waterline split headings.
+
+---
+
+## 5. Soothing Background Audio (`BackgroundAudioPlayer.tsx`)
+
+- Floating bottom-left button with hover/focus mini volume slider (`default 0.25`) and optional Cafe/Rain ambience toggle (`/audio/rain.mp3` at `0.1`).
+- Auto-starts `/audio/lamplit-ambient.mp3` (CC0 synthesized ambient loop; replaceable with any Pixabay/FMA CC0 track) on the user's first `click`, `scroll`, or `keydown` with a `3s` fade-in, persisting preferences in `localStorage`.
+- Automatically pauses when entering a Silent Reading Room (`lamplit:room-mode`) and resumes when leaving.

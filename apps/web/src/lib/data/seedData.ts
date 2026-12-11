@@ -155,7 +155,7 @@ export function createInitialSeedState(): MockDbState {
         'A Regency-era novel of manners exploring character judgment, family expectations, and social class.',
       categoryId: categories[0].id,
       categoryName: categories[0].name,
-      coverUrl: null,
+      coverUrl: 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg',
       contentText:
         'Public-domain edition prepared for focused student reading with chapter study notes.',
       chapters: [
@@ -193,7 +193,7 @@ export function createInitialSeedState(): MockDbState {
         'A foundational gothic work examining scientific ambition, isolation, and moral responsibility.',
       categoryId: categories[3].id,
       categoryName: categories[3].name,
-      coverUrl: null,
+      coverUrl: 'https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg',
       contentText: 'Public-domain epistolary opening and early chapters for academic study.',
       chapters: [
         {
@@ -224,7 +224,7 @@ export function createInitialSeedState(): MockDbState {
         'Private Stoic reflections on self-discipline, focus, gratitude, and calm resilience under pressure.',
       categoryId: categories[1].id,
       categoryName: categories[1].name,
-      coverUrl: null,
+      coverUrl: 'https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg',
       contentText: 'Stoic study edition of Meditations for daily reflective reading.',
       chapters: [
         {
@@ -255,7 +255,7 @@ export function createInitialSeedState(): MockDbState {
         'Classical Chinese treatise on strategic preparation, resource management, and situational awareness.',
       categoryId: categories[2].id,
       categoryName: categories[2].name,
-      coverUrl: null,
+      coverUrl: 'https://www.gutenberg.org/cache/epub/132/pg132.cover.medium.jpg',
       contentText: 'Public-domain translation digest organized for strategy & history seminars.',
       chapters: [
         {
@@ -286,7 +286,7 @@ export function createInitialSeedState(): MockDbState {
         'A playful literary journey into wordplay, logic puzzles, and Victorian imagination.',
       categoryId: categories[0].id,
       categoryName: categories[0].name,
-      coverUrl: null,
+      coverUrl: 'https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg',
       contentText: 'Public-domain reader edition of Alice in Wonderland.',
       chapters: [
         {

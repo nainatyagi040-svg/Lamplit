@@ -64,6 +64,7 @@ export interface Book {
   categoryId: string | null;
   categoryName?: string;
   coverUrl: string | null;
+  isbn?: string | null;
   contentText: string;
   chapters: BookChapter[];
   pageCount: number;

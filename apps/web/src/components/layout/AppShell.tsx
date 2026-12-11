@@ -10,7 +10,8 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { LiquidLayer } from '@/components/effects/LiquidLayer';
+import { BackgroundAudioPlayer } from '@/components/audio/BackgroundAudioPlayer';
+import { CoffeePour } from '@/components/effects/CoffeePour';
 import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import {
   useScrollSection,
@@ -67,9 +68,9 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground relative">
-      {/* LiquidLayer coffee-fill backdrop (simplified flat tint in reader & live rooms) */}
-      <LiquidLayer simplified={isDistractionFreeFocusRoute} />
+    <div className="min-h-screen flex flex-col bg-background text-foreground relative lamplit-grain">
+      {/* Scroll-driven CoffeePour canvas backdrop (simplified flat tint in reader & live rooms) */}
+      <CoffeePour simplified={isDistractionFreeFocusRoute} />
 
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md">
@@ -225,6 +226,9 @@ export function AppShell() {
       <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pb-16 pt-4">
         <Outlet />
       </main>
+
+      {/* Floating Ambient Music & Rain Ambience Control */}
+      <BackgroundAudioPlayer />
 
       {/* Espresso Footer */}
       <footer className="relative z-10 border-t bg-espresso text-cream">

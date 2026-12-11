@@ -125,6 +125,7 @@ export function BookDetailsPage() {
               title={book.title}
               author={book.author}
               coverUrl={book.coverUrl}
+              isbn={book.isbn}
               className="w-40 shrink-0"
             />
             <div className="flex-1 space-y-4">

@@ -9,21 +9,24 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* Core Coffee-House Palette */
-    --cream: #FBF5EC;
-    --cream-rgb: 251 245 236;
+    --cream: #FAF5EC;
+    --cream-rgb: 250 245 236;
     --latte: #EADBC8;
     --latte-rgb: 234 219 200;
     --oat: #D9C3A5;
     --oat-rgb: 217 195 165;
+    --foam: #D9B88A;
     /* Darkened from #B9824F to #A06E3F after WCAG AA contrast check with --cream text */
     --caramel: #A06E3F;
     --caramel-rgb: 160 110 63;
+    --caramel-bright: #A8703A;
     --mocha: #7B5239;
     --mocha-rgb: 123 82 57;
     --coffee: #5A3A29;
     --coffee-rgb: 90 58 41;
     --espresso: #3B2418;
     --espresso-rgb: 59 36 24;
+    --espresso-deep: #2B1608;
     --sage-accent: #8A9A7B;
     --sage-accent-rgb: 138 154 123;
 
@@ -274,6 +277,46 @@
   will-change: transform, opacity;
 }
 
+@keyframes lamplit-lamp-breathe {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.96);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+@keyframes lamplit-scroll-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+.lamplit-lamp-glow {
+  background: radial-gradient(
+    circle,
+    rgb(168 112 58 / 0.34) 0%,
+    rgb(217 184 138 / 0.18) 42%,
+    transparent 72%
+  );
+  animation: lamplit-lamp-breathe 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lamplit-scroll-cue {
+  animation: lamplit-scroll-bob 2.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lamplit-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
 /* Submerged Color Flip (WCAG AA on cream above and on coffee below) */
 [data-submerge] {
   color: var(--fg-current);
@@ -347,7 +390,9 @@
   .lamplit-wave-mid,
   .lamplit-wave-fast,
   .lamplit-swirl-layer,
-  .lamplit-pour-stream {
+  .lamplit-pour-stream,
+  .lamplit-lamp-glow,
+  .lamplit-scroll-cue {
     animation: none !important;
   }
   [data-submerge],

@@ -19,7 +19,7 @@ insert into public.books (
   'Jane Austen',
   'A classic novel of manners following Elizabeth Bennet and Fitzwilliam Darcy in Regency-era England.',
   '11111111-1111-1111-1111-111111111101',
-  null,
+  'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg',
   'Chapter 1: It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.',
   '[
     {"index": 0, "title": "Chapter 1", "content": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.\n\nHowever little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters.\n\n\"My dear Mr. Bennet,\" said his lady to him one day, \"have you heard that Netherfield Park is let at last?\"\n\nMr. Bennet replied that he had not.\n\n\"But it is,\" returned she; \"for Mrs. Long has just been here, and she told me all about it.\"\n\nMr. Bennet made no answer."},
@@ -37,7 +37,7 @@ insert into public.books (
   'Mary Wollstonecraft Shelley',
   'Victor Frankenstein creates a sentient creature in an unorthodox scientific experiment, exploring ambition and responsibility.',
   '11111111-1111-1111-1111-111111111104',
-  null,
+  'https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg',
   'Letter 1: You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings.',
   '[
     {"index": 0, "title": "Letter 1 — To Mrs. Saville, England", "content": "You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings. I arrived here yesterday, and my first task is to assure my dear sister of my welfare and increasing confidence in the success of my undertaking.\n\nI am already far north of London, and as I walk in the streets of Petersburgh, I feel a cold northern breeze play upon my cheeks, which braces my nerves and fills me with delight."},
@@ -55,7 +55,7 @@ insert into public.books (
   'Marcus Aurelius',
   'Personal writings of Roman Emperor Marcus Aurelius on Stoic philosophy, discipline, and inner calm.',
   '11111111-1111-1111-1111-111111111102',
-  null,
+  'https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg',
   'Book I: From my grandfather Verus I learned good morals and the government of my temper.',
   '[
     {"index": 0, "title": "Book I — Debts and Lessons", "content": "From my grandfather Verus I learned good morals and the government of my temper.\n\nFrom the reputation and remembrance of my father, modesty and a manly character.\n\nFrom my mother, piety and beneficence, and abstinence, not only from evil deeds, but even from evil thoughts; and further, simplicity in my way of living, far removed from the habits of the rich."},
@@ -73,7 +73,7 @@ insert into public.books (
   'Sun Tzu',
   'Ancient Chinese military treatise attributed to Sun Tzu, widely studied for strategic thinking and preparation.',
   '11111111-1111-1111-1111-111111111103',
-  null,
+  'https://www.gutenberg.org/cache/epub/132/pg132.cover.medium.jpg',
   'Chapter I — Laying Plans: Sun Tzu said: The art of war is of vital importance to the State.',
   '[
     {"index": 0, "title": "Chapter I — Laying Plans", "content": "Sun Tzu said: The art of war is of vital importance to the State. It is a matter of life and death, a road either to safety or to ruin. Hence it is a subject of inquiry which can on no account be neglected.\n\nThe art of war, then, is governed by five constant factors, to be taken into account in one''s deliberations, when seeking to determine the conditions obtaining in the field."},
@@ -91,7 +91,7 @@ insert into public.books (
   'Lewis Carroll',
   'A young girl falls through a rabbit hole into a whimsical world of logic puzzles and curious creatures.',
   '11111111-1111-1111-1111-111111111101',
-  null,
+  'https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg',
   'Chapter I — Down the Rabbit-Hole: Alice was beginning to get very tired of sitting by her sister on the bank.',
   '[
     {"index": 0, "title": "Chapter I — Down the Rabbit-Hole", "content": "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, \"and what is the use of a book,\" thought Alice \"without pictures or conversations?\"\n\nSo she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her."},

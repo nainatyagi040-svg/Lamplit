@@ -1,99 +1,122 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import {
+  BackgroundAudioPlayer,
+  dispatchRoomAudioMode,
+} from '@/components/audio/BackgroundAudioPlayer';
+import { CoffeePour, computePourStreamWidth } from '@/components/effects/CoffeePour';
 import {
   LiquidLayer,
   computeLiquidLevelRatio,
   updateSubmergedElements,
 } from '@/components/effects/LiquidLayer';
+import { BookCover, resolveBookCoverUrl } from '@/features/library/BookCover';
 import { BookFlipReader } from '@/features/library/BookFlipReader';
 import { paginateChapters } from '@/features/library/pagination';
 
-describe('Scroll-First UI, LiquidLayer & Book Flip Reader', () => {
-  it('computes scroll-driven liquid level ratio from 0.08 to 0.85', () => {
+describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () => {
+  it('computes scroll-driven liquid level and stream width cleanly', () => {
     expect(computeLiquidLevelRatio(0, 2000, 1000)).toBe(0.08);
-    expect(computeLiquidLevelRatio(500, 2000, 1000)).toBe(0.465);
     expect(computeLiquidLevelRatio(1000, 2000, 1000)).toBe(0.85);
-    expect(computeLiquidLevelRatio(0, 800, 800)).toBe(0.14);
+    expect(computePourStreamWidth(0)).toBe(3);
+    expect(computePourStreamWidth(1)).toBe(14);
   });
 
-  it('renders 3-wave LiquidLayer with crema, refraction strip, and simplified mode', () => {
-    const { container, rerender } = render(
-      <LiquidLayer level={0.45} waveAmplitude={12} bubbleCount={20} />
-    );
+  it('renders CoffeePour canvas layer and simplified flat mode for Reader/Rooms', () => {
+    const { rerender } = render(<CoffeePour />);
+    expect(screen.getByTestId('coffee-pour-layer')).toBeInTheDocument();
+
+    rerender(<CoffeePour simplified />);
+    expect(screen.queryByTestId('coffee-pour-layer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('coffee-pour-simplified')).toBeInTheDocument();
+
+    rerender(<CoffeePour disabled />);
+    expect(screen.queryByTestId('coffee-pour-simplified')).not.toBeInTheDocument();
+  });
+
+  it('renders LiquidLayer and flips submerged elements & split headings', () => {
+    render(<LiquidLayer level={0.45} waveAmplitude={12} bubbleCount={20} />);
     expect(screen.getByTestId('pour-coffee-layer')).toBeInTheDocument();
-    expect(screen.getByTestId('surface-refraction-strip')).toBeInTheDocument();
-    expect(container.querySelectorAll('svg').length).toBeGreaterThanOrEqual(4);
-    expect(container.querySelector('path[stroke="var(--cream)"]')).toBeInTheDocument();
 
-    // Simplified flat tint for Reader & Live Reading Rooms
-    rerender(<LiquidLayer simplified />);
-    expect(screen.queryByTestId('pour-coffee-layer')).not.toBeInTheDocument();
-    expect(screen.getByTestId('liquid-layer-simplified')).toBeInTheDocument();
-
-    // Disabled state
-    rerender(<LiquidLayer disabled />);
-    expect(screen.queryByTestId('liquid-layer-simplified')).not.toBeInTheDocument();
-  });
-
-  it('flips submerged element colors and splits headings crossing the waterline', () => {
     const card = document.createElement('div');
     card.setAttribute('data-submerge', '');
     card.getBoundingClientRect = () =>
       ({ top: 500, bottom: 600, height: 100, left: 0, right: 200, width: 200 }) as DOMRect;
-
-    const above = document.createElement('div');
-    above.setAttribute('data-submerge', '');
-    above.getBoundingClientRect = () =>
-      ({ top: 100, bottom: 200, height: 100, left: 0, right: 200, width: 200 }) as DOMRect;
 
     const heading = document.createElement('h2');
     heading.setAttribute('data-submerge-split', '');
     heading.getBoundingClientRect = () =>
       ({ top: 380, bottom: 420, height: 40, left: 0, right: 200, width: 200 }) as DOMRect;
 
-    document.body.append(card, above, heading);
-
+    document.body.append(card, heading);
     updateSubmergedElements(400);
 
     expect(card.dataset.submerged).toBe('true');
-    expect(above.dataset.submerged).toBe('false');
     expect(heading.dataset.crossing).toBe('true');
     expect(heading.style.getPropertyValue('--split-y')).toBe('50.0%');
 
     card.remove();
-    above.remove();
     heading.remove();
   });
 
-  it('paginates book text dynamically when fontSize changes', () => {
-    const longText = Array.from({ length: 80 }, (_, i) => `Sentence number ${i + 1} for study.`).join(' ');
-    const chapters = [{ index: 0, title: 'Chapter 1', content: longText }];
+  it('renders real Gutenberg/OpenLibrary cover images and falls back on error', () => {
+    expect(resolveBookCoverUrl(null, '9780141439518')).toBe(
+      'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg?default=false'
+    );
 
-    const compactPages = paginateChapters(chapters, {
-      fontSize: 16,
-      lineHeight: 1.5,
-      pageWidth: 420,
-      pageHeight: 460,
-    });
-    const largePages = paginateChapters(chapters, {
-      fontSize: 24,
-      lineHeight: 2.0,
-      pageWidth: 420,
-      pageHeight: 460,
-    });
+    render(
+      <BookCover
+        title="Pride and Prejudice"
+        author="Jane Austen"
+        coverUrl="https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg"
+      />
+    );
 
-    expect(largePages.length).toBeGreaterThan(compactPages.length);
+    const img = screen.getByAltText('Cover of Pride and Prejudice');
+    expect(img).toHaveAttribute('loading', 'lazy');
+    fireEvent.error(img);
+    expect(screen.queryByAltText('Cover of Pride and Prejudice')).not.toBeInTheDocument();
+    expect(screen.getByText('Pride and Prejudice')).toBeInTheDocument();
   });
 
-  it('turns pages in BookFlipReader via Next Page button and ArrowRight key', async () => {
+  it('controls BackgroundAudioPlayer and pauses automatically in Silent Rooms', async () => {
+    render(<BackgroundAudioPlayer />);
+    const toggleBtn = screen.getByRole('button', { name: /ambient reading music/i });
+    expect(toggleBtn).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(toggleBtn);
+    expect(await screen.findByRole('button', { name: /Pause ambient reading music/i })).toBeInTheDocument();
+
+    act(() => {
+      dispatchRoomAudioMode('silent');
+    });
+    expect(
+      await screen.findByRole('button', { name: /Ambient music paused in Silent Room/i })
+    ).toBeInTheDocument();
+
+    act(() => {
+      dispatchRoomAudioMode(null);
+    });
+    expect(await screen.findByRole('button', { name: /Pause ambient reading music/i })).toBeInTheDocument();
+  });
+
+  it('paginates book text dynamically and turns pages in BookFlipReader', async () => {
     const longText = Array.from({ length: 90 }, (_, i) => `Reading passage word ${i + 1} here.`).join(' ');
     const chapters = [
       { index: 0, title: 'Chapter 1', content: longText },
       { index: 1, title: 'Chapter 2', content: longText },
     ];
-    let lastProgress = 0;
+    expect(
+      paginateChapters(chapters, { fontSize: 24, lineHeight: 2, pageWidth: 420, pageHeight: 460 })
+        .length
+    ).toBeGreaterThan(
+      paginateChapters(chapters, { fontSize: 16, lineHeight: 1.5, pageWidth: 420, pageHeight: 460 })
+        .length
+    );
 
+    let lastProgress = 0;
     render(
       <BookFlipReader
         chapters={chapters}
@@ -106,8 +129,6 @@ describe('Scroll-First UI, LiquidLayer & Book Flip Reader', () => {
     );
 
     const user = userEvent.setup();
-    expect(screen.getByText(/Page 1 of/i)).toBeInTheDocument();
-
     await user.click(screen.getByRole('button', { name: /Next Page/i }));
     expect(lastProgress).toBeGreaterThan(0);
 

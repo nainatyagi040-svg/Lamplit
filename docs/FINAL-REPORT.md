@@ -70,7 +70,7 @@ Executed after final implementation changes (`npm run typecheck`, `npm run lint`
 - **Build:** `tsc -p tsconfig.json` (`apps/api`) and `tsc -b && vite build` (`apps/web`, with code-split chunks for `BookFlipReader`, `ReaderPage`, `RoomViewPage`, `BookDetailsPage`, `ProfileSettingsPage`, and `AdminModerationPage`) succeeded.
 - **Automated Tests (`vitest run`):**
   - `apps/api`: **2 test files, 8 tests passed** (`api.test.ts`, `rlsPolicyCheck.test.ts`).
-  - `apps/web`: **6 test files, 17 tests passed** (`validation.test.ts`, `authAndProfile.test.tsx`, `libraryAndReader.test.tsx`, `readingRooms.test.tsx`, `communityAndProgress.test.tsx`, `scrollAndFlipReader.test.tsx`).
+  - `apps/web`: **6 test files, 18 tests passed** (`validation.test.ts`, `authAndProfile.test.tsx`, `libraryAndReader.test.tsx`, `readingRooms.test.tsx`, `communityAndProgress.test.tsx`, `scrollAndFlipReader.test.tsx`).
 
 ---
 

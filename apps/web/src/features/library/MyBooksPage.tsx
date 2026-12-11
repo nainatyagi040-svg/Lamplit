@@ -82,6 +82,7 @@ export function MyBooksPage() {
                       title={book.title}
                       author={book.author}
                       coverUrl={book.coverUrl}
+                      isbn={book.isbn}
                       className="w-20 shrink-0"
                     />
                     <div className="min-w-0 space-y-1.5">
