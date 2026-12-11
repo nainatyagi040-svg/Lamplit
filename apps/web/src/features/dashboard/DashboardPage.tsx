@@ -44,10 +44,10 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 data-submerge-split="" className="text-2xl font-semibold tracking-tight">
             Welcome back, {profile?.displayName}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p data-submerge="" className="text-sm text-muted-foreground">
             {profile?.institution ? `${profile.institution} · ` : ''}
             Read. Connect. Grow.
           </p>

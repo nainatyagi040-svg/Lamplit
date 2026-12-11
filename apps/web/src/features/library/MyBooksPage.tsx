@@ -41,8 +41,8 @@ export function MyBooksPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">My Books</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">My Books</h2>
+          <p data-submerge="" className="text-sm text-muted-foreground">
             Track your personal bookshelf and reading progress.
           </p>
         </div>

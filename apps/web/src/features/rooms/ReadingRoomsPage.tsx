@@ -110,8 +110,8 @@ export function ReadingRoomsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Virtual Reading Rooms</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">Virtual Reading Rooms</h2>
+          <p data-submerge="" className="text-sm text-muted-foreground">
             Read Silent Together with peers or join a focused discussion room.
           </p>
         </div>

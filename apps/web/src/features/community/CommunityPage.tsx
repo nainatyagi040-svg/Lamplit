@@ -115,8 +115,8 @@ export function CommunityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Community</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 data-submerge-split="" className="text-2xl font-semibold tracking-tight">Community</h2>
+        <p data-submerge="" className="text-sm text-muted-foreground">
           Share quotes, follow reading partners, and join chapter-by-chapter book clubs.
         </p>
       </div>

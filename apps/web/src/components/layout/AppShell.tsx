@@ -10,7 +10,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { PourCoffeeBackground } from '@/components/effects/PourCoffeeBackground';
+import { LiquidLayer } from '@/components/effects/LiquidLayer';
 import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import {
   useScrollSection,
@@ -68,11 +68,11 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground relative">
-      {/* Subtle Pour-Coffee scroll-driven SVG backdrop (disabled in reader & live rooms) */}
-      <PourCoffeeBackground disabled={isDistractionFreeFocusRoute} />
+      {/* LiquidLayer coffee-fill backdrop (simplified flat tint in reader & live rooms) */}
+      <LiquidLayer simplified={isDistractionFreeFocusRoute} />
 
       {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-40 border-b bg-cream/95 dark:bg-background/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             to="/#dashboard"

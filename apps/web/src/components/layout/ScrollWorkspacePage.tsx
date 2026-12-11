@@ -89,11 +89,11 @@ export function ScrollWorkspacePage({
   }, [setActiveSection]);
 
   return (
-    <div className="space-y-16 py-4 md:py-8">
+    <div className="space-y-20 py-4 md:py-8">
       <section
         id="dashboard"
         data-section="dashboard"
-        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4"
       >
         <RevealOnScroll>
           <DashboardPage />
@@ -103,7 +103,7 @@ export function ScrollWorkspacePage({
       <section
         id="library"
         data-section="library"
-        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
           <ExploreLibraryPage />
@@ -113,7 +113,7 @@ export function ScrollWorkspacePage({
       <section
         id="rooms"
         data-section="rooms"
-        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
           <ReadingRoomsPage />
@@ -123,7 +123,7 @@ export function ScrollWorkspacePage({
       <section
         id="community"
         data-section="community"
-        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
           <CommunityPage />
@@ -133,7 +133,7 @@ export function ScrollWorkspacePage({
       <section
         id="my-books"
         data-section="my-books"
-        className="scroll-mt-24 rounded-2xl bg-cream/95 dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
           <MyBooksPage />
@@ -143,7 +143,7 @@ export function ScrollWorkspacePage({
       <section
         id="progress"
         data-section="progress"
-        className="scroll-mt-24 rounded-2xl bg-latte dark:bg-card p-6 md:p-8 border shadow-espresso"
+        className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
           <MyProgressPage />

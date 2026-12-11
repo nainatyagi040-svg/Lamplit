@@ -10,17 +10,30 @@
 
     /* Core Coffee-House Palette */
     --cream: #FBF5EC;
+    --cream-rgb: 251 245 236;
     --latte: #EADBC8;
+    --latte-rgb: 234 219 200;
     --oat: #D9C3A5;
+    --oat-rgb: 217 195 165;
     /* Darkened from #B9824F to #A06E3F after WCAG AA contrast check with --cream text */
     --caramel: #A06E3F;
+    --caramel-rgb: 160 110 63;
     --mocha: #7B5239;
+    --mocha-rgb: 123 82 57;
     --coffee: #5A3A29;
+    --coffee-rgb: 90 58 41;
     --espresso: #3B2418;
+    --espresso-rgb: 59 36 24;
     --sage-accent: #8A9A7B;
+    --sage-accent-rgb: 138 154 123;
 
     /* Espresso-tinted soft shadow */
     --shadow-soft: 0 6px 20px -6px rgb(59 36 24 / 0.14);
+
+    /* Dynamic submerged-text variables driven by LiquidLayer */
+    --fg-current: var(--espresso);
+    --fg-muted-current: var(--mocha);
+    --border-current: var(--oat);
 
     /* Semantic Tokens mapped to Palette (HSL triplets for Tailwind opacity utilities) */
     --background: 36 65% 96%;           /* --cream (#FBF5EC) */
@@ -159,7 +172,12 @@
   }
 
   h1, h2, h3, .font-heading {
-    @apply font-serif text-mocha dark:text-cream;
+    @apply font-serif;
+    color: var(--mocha);
+  }
+
+  .dark h1, .dark h2, .dark h3, .dark .font-heading {
+    color: var(--cream);
   }
 
   :focus-visible {
@@ -204,6 +222,33 @@
   }
 }
 
+@keyframes lamplit-swirl {
+  0% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -2%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+  }
+}
+
+@keyframes lamplit-pour-fall {
+  0% {
+    transform: translate3d(-50%, -100%, 0) scaleX(1);
+    opacity: 0.85;
+  }
+  75% {
+    transform: translate3d(-50%, 0%, 0) scaleX(0.9);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(-50%, 10%, 0) scaleX(0.4);
+    opacity: 0;
+  }
+}
+
 .lamplit-wave-slow {
   animation: lamplit-wave-slow 15s linear infinite;
   will-change: transform;
@@ -217,6 +262,58 @@
 .lamplit-wave-fast {
   animation: lamplit-wave-fast 8.5s linear infinite;
   will-change: transform;
+}
+
+.lamplit-swirl-layer {
+  animation: lamplit-swirl 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lamplit-pour-stream {
+  animation: lamplit-pour-fall 1.2s ease-in forwards;
+  will-change: transform, opacity;
+}
+
+/* Submerged Color Flip (WCAG AA on cream above and on coffee below) */
+[data-submerge] {
+  color: var(--fg-current);
+  border-color: var(--border-current);
+  transition: color 180ms ease, border-color 180ms ease;
+}
+
+[data-submerge][data-submerged="true"] {
+  --fg-current: var(--cream);
+  --fg-muted-current: var(--cream);
+  --border-current: rgba(251, 245, 236, 0.35);
+}
+
+[data-submerge][data-submerged="true"] .text-muted-foreground {
+  color: var(--cream);
+  opacity: 0.92;
+}
+
+/* Split-color headings crossing the waterline */
+[data-submerge-split] {
+  color: var(--mocha);
+  transition: color 180ms ease;
+}
+
+[data-submerge-split][data-submerged="true"] {
+  color: var(--cream);
+}
+
+[data-submerge-split][data-crossing="true"] {
+  background-image: linear-gradient(
+    to bottom,
+    var(--mocha) 0%,
+    var(--mocha) var(--split-y, 50%),
+    var(--cream) var(--split-y, 50%),
+    var(--cream) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .lamplit-reveal {
@@ -248,8 +345,14 @@
   }
   .lamplit-wave-slow,
   .lamplit-wave-mid,
-  .lamplit-wave-fast {
+  .lamplit-wave-fast,
+  .lamplit-swirl-layer,
+  .lamplit-pour-stream {
     animation: none !important;
+  }
+  [data-submerge],
+  [data-submerge-split] {
+    transition: none !important;
   }
   .lamplit-reveal {
     opacity: 1 !important;

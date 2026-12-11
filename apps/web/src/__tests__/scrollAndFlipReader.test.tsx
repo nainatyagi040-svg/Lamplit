@@ -2,28 +2,68 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
-  PourCoffeeBackground,
-  computeCoffeeFillPercent,
-} from '@/components/effects/PourCoffeeBackground';
+  LiquidLayer,
+  computeLiquidLevelRatio,
+  updateSubmergedElements,
+} from '@/components/effects/LiquidLayer';
 import { BookFlipReader } from '@/features/library/BookFlipReader';
 import { paginateChapters } from '@/features/library/pagination';
 
-describe('Scroll-First UI, Pour-Coffee Effect & Book Flip Reader', () => {
-  it('computes scroll-driven coffee fill percentage cleanly from 8% to 88%', () => {
-    expect(computeCoffeeFillPercent(0, 2000, 1000)).toBe(8);
-    expect(computeCoffeeFillPercent(500, 2000, 1000)).toBe(48);
-    expect(computeCoffeeFillPercent(1000, 2000, 1000)).toBe(88);
-    expect(computeCoffeeFillPercent(0, 800, 800)).toBe(12);
+describe('Scroll-First UI, LiquidLayer & Book Flip Reader', () => {
+  it('computes scroll-driven liquid level ratio from 0.08 to 0.85', () => {
+    expect(computeLiquidLevelRatio(0, 2000, 1000)).toBe(0.08);
+    expect(computeLiquidLevelRatio(500, 2000, 1000)).toBe(0.465);
+    expect(computeLiquidLevelRatio(1000, 2000, 1000)).toBe(0.85);
+    expect(computeLiquidLevelRatio(0, 800, 800)).toBe(0.14);
   });
 
-  it('renders PourCoffeeBackground with 3 layered waves and crema unless disabled', () => {
-    const { container, rerender } = render(<PourCoffeeBackground />);
+  it('renders 3-wave LiquidLayer with crema, refraction strip, and simplified mode', () => {
+    const { container, rerender } = render(
+      <LiquidLayer level={0.45} waveAmplitude={12} bubbleCount={20} />
+    );
     expect(screen.getByTestId('pour-coffee-layer')).toBeInTheDocument();
-    expect(container.querySelectorAll('svg')).toHaveLength(3);
+    expect(screen.getByTestId('surface-refraction-strip')).toBeInTheDocument();
+    expect(container.querySelectorAll('svg').length).toBeGreaterThanOrEqual(4);
     expect(container.querySelector('path[stroke="var(--cream)"]')).toBeInTheDocument();
 
-    rerender(<PourCoffeeBackground disabled />);
+    // Simplified flat tint for Reader & Live Reading Rooms
+    rerender(<LiquidLayer simplified />);
     expect(screen.queryByTestId('pour-coffee-layer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('liquid-layer-simplified')).toBeInTheDocument();
+
+    // Disabled state
+    rerender(<LiquidLayer disabled />);
+    expect(screen.queryByTestId('liquid-layer-simplified')).not.toBeInTheDocument();
+  });
+
+  it('flips submerged element colors and splits headings crossing the waterline', () => {
+    const card = document.createElement('div');
+    card.setAttribute('data-submerge', '');
+    card.getBoundingClientRect = () =>
+      ({ top: 500, bottom: 600, height: 100, left: 0, right: 200, width: 200 }) as DOMRect;
+
+    const above = document.createElement('div');
+    above.setAttribute('data-submerge', '');
+    above.getBoundingClientRect = () =>
+      ({ top: 100, bottom: 200, height: 100, left: 0, right: 200, width: 200 }) as DOMRect;
+
+    const heading = document.createElement('h2');
+    heading.setAttribute('data-submerge-split', '');
+    heading.getBoundingClientRect = () =>
+      ({ top: 380, bottom: 420, height: 40, left: 0, right: 200, width: 200 }) as DOMRect;
+
+    document.body.append(card, above, heading);
+
+    updateSubmergedElements(400);
+
+    expect(card.dataset.submerged).toBe('true');
+    expect(above.dataset.submerged).toBe('false');
+    expect(heading.dataset.crossing).toBe('true');
+    expect(heading.style.getPropertyValue('--split-y')).toBe('50.0%');
+
+    card.remove();
+    above.remove();
+    heading.remove();
   });
 
   it('paginates book text dynamically when fontSize changes', () => {

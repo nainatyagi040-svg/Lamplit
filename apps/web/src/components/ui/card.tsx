@@ -5,7 +5,11 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('rounded-xl border bg-card text-card-foreground shadow-espresso', className)}
+      data-submerge=""
+      className={cn(
+        'rounded-xl border border-[color:var(--border-current)] bg-latte/20 backdrop-blur-[4px] text-[color:var(--fg-current)] shadow-espresso',
+        className
+      )}
       {...props}
     />
   )

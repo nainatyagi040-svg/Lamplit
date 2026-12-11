@@ -1,19 +1,24 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Config } from 'tailwindcss';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = __dirname.replace(/\\/g, '/');
 
 const config: Config = {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  content: [`${rootDir}/index.html`, `${rootDir}/src/**/*.{ts,tsx}`],
   theme: {
     extend: {
       colors: {
-        cream: 'var(--cream)',
-        latte: 'var(--latte)',
-        oat: 'var(--oat)',
-        caramel: 'var(--caramel)',
-        mocha: 'var(--mocha)',
-        coffee: 'var(--coffee)',
-        espresso: 'var(--espresso)',
-        'sage-accent': 'var(--sage-accent)',
+        cream: 'rgb(var(--cream-rgb) / <alpha-value>)',
+        latte: 'rgb(var(--latte-rgb) / <alpha-value>)',
+        oat: 'rgb(var(--oat-rgb) / <alpha-value>)',
+        caramel: 'rgb(var(--caramel-rgb) / <alpha-value>)',
+        mocha: 'rgb(var(--mocha-rgb) / <alpha-value>)',
+        coffee: 'rgb(var(--coffee-rgb) / <alpha-value>)',
+        espresso: 'rgb(var(--espresso-rgb) / <alpha-value>)',
+        'sage-accent': 'rgb(var(--sage-accent-rgb) / <alpha-value>)',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

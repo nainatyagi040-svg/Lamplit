@@ -1,60 +1,53 @@
 # Lamplit — UI & Design Token Notes
 
-Lamplit uses a warm coffee-house aesthetic (`--cream`, `--latte`, `--oat`, `--caramel`, `--mocha`, `--coffee`, `--espresso`, `--sage-accent`) with a scroll-first workspace, a three-wave Pour-Coffee scroll backdrop, and a two-page Book Flip Reader.
+Lamplit uses a warm coffee-house aesthetic (`--cream`, `--latte`, `--oat`, `--caramel`, `--mocha`, `--coffee`, `--espresso`, `--sage-accent`) with a scroll-first workspace, a realistic `<LiquidLayer />` coffee-pour scroll effect, submerged text flipping, and a two-page Book Flip Reader.
 
 ---
 
 ## 1. Design Tokens & Typography (`apps/web/src/index.css` & `tailwind.config.ts`)
 
-All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`** and are exposed to Tailwind utilities in **`apps/web/tailwind.config.ts`**. Never hardcode colors or fonts in components.
+All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`** (plus RGB triplets `--*-rgb` for Tailwind opacity modifiers) and are mapped in **`apps/web/tailwind.config.ts`**. Never hardcode colors or fonts in components.
 
 ### Coffee-House Palette & WCAG AA Contrast
 - `--cream`: `#FBF5EC` (page background, steamed-milk surface; `--background`)
-- `--latte`: `#EADBC8` (sections, cards, surfaces; `--secondary`, `--accent`)
+- `--latte`: `#EADBC8` (semi-transparent frosted cards/surfaces at 20% alpha with `backdrop-blur-[4px]`)
 - `--oat`: `#D9C3A5` (borders, dividers, subtle fills; `--border`, `--muted`)
-- `--caramel`: `#A06E3F` (primary buttons, links, active nav; darkened from `#B9824F` after WCAG AA contrast check with `--cream` text: `#B9824F` was `3.04:1`, `#A06E3F` reaches `4.04:1`)
-- `--mocha`: `#7B5239` (headings, secondary accents, icons; `6.23:1` on `--cream`, `4.98:1` on `--latte`)
-- `--coffee`: `#5A3A29` (Pour-Coffee main body & back wave; `9.35:1` with `--cream`)
-- `--espresso`: `#3B2418` (body text on light, Pour-Coffee front wave, footer; `13.35:1` on `--cream`, `10.65:1` on `--latte`)
+- `--caramel`: `#A06E3F` (primary buttons, active nav, surface of coffee gradient; darkened from `#B9824F` after WCAG AA contrast check with `--cream` text)
+- `--mocha`: `#7B5239` (headings, icons, middle coffee wave; `6.23:1` on `--cream`)
+- `--coffee`: `#5A3A29` (main coffee body & back wave; `9.35:1` with `--cream`)
+- `--espresso`: `#3B2418` (body text on light, front coffee wave, deep bottom gradient, footer; `13.35:1` on `--cream`)
 - `--sage-accent`: `#8A9A7B` (small accents only: online presence dots, success badges; `4.81:1` with `--espresso` text)
-- `--shadow-soft`: `0 6px 20px -6px rgb(59 36 24 / 0.14)` (low-opacity espresso-tinted soft shadow)
-
-### Typography
-- Headings (`h1`, `h2`, `h3`, `.font-heading`): **`--font-serif`** (`Lora`, Georgia, serif) colored with `--mocha` on light backgrounds
-- Body & UI controls: **`--font-sans`** (`Inter`, system-ui, sans-serif) colored with `--espresso`
+- `--fg-current` / `--border-current`: CSS variables updated dynamically on `[data-submerge]` elements so submerged cards, buttons, borders, and text flip smoothly to `--cream` (`5.79:1` on frosted `--latte/20` over `--coffee`, `9.35:1`–`13.35:1` directly over `--coffee`/`--espresso`).
 
 ### Reading Room & Reader Themes
-- `[data-room-theme="..."]` in `index.css` provides the 5 swappable Reading Room themes within this palette family:
-  - `cozy_library`: warm `--latte` and `--caramel`
-  - `rainy_day`: muted grey-brown with `--sage-accent`
-  - `midnight_library`: soft deep `--espresso` with `--cream` text (never pure black)
-  - `vintage_library`: aged `--oat` and `--mocha` slightly yellowed paper tone
-  - `modern_study`: `--cream` and light `--mocha` minimal-contrast study surface
-- `[data-reader-theme="..."]` provides `light` (Cream), `sepia` (Warm Latte), and `night` (Soft Espresso).
+- `[data-room-theme="..."]` in `index.css` defines the 5 swappable Reading Room themes: `cozy_library`, `rainy_day`, `midnight_library` (soft `--espresso` with `--cream` text), `vintage_library`, and `modern_study`.
+- `[data-reader-theme="..."]` defines `light`, `sepia`, and `night`.
 
 ---
 
-## 2. Scroll-First Architecture (`ScrollWorkspacePage` & `AppShell`)
+## 2. `<LiquidLayer />` (`apps/web/src/components/effects/LiquidLayer.tsx`)
 
-- `ScrollWorkspacePage.tsx` renders Dashboard, Explore Library, Reading Rooms, Community, My Books, and My Progress as opaque `--cream` / `--latte` section cards on one continuous vertical scroll, keeping every word at full WCAG AA contrast above the rising coffee background.
-- `AppShell.tsx` provides a sticky top navigation bar (`IntersectionObserver` active state + `#hash` sync) and an `--espresso` footer with `--cream` text.
-- `ProgressiveSectionList.tsx` loads items progressively on scroll via `IntersectionObserver`.
+The page behaves like a glass filling with coffee as the user scrolls (`z-index: 0; pointer-events: none`), while transparent page sections and frosted translucent cards sit above (`z-index: 10`).
+
+### Tunable Props
+| Prop | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `level` | `number` (`0–0.85`) | scroll-driven (`0.08–0.85`) | Optional controlled fill ratio override. When omitted, tracks smoothed scroll progress via exponential lerp. |
+| `waveAmplitude` | `number` (`6–18`) | `10` | Base wave height in px. Increases slightly with scroll velocity ("sloshing") and eases back to calm. |
+| `colors` | `LiquidLayerColors` | CSS tokens | Override `{ surface, mid, deep, crema, middleWave }` (`--caramel`, `--coffee`, `--espresso`, `--cream`, `--mocha`). |
+| `bubbleCount` | `number` (`0–30`) | `26` | Rising `2–6px` bubbles/specks drawn on a DPR-capped (`<= 1.5`) `<canvas>` strictly below the waterline. |
+| `simplified` | `boolean` | `false` | Renders a calm flat coffee tint (`bg-coffee/[0.06]`) with no waves, bubbles, or text flipping inside the Reader and Live Rooms. |
+| `disabled` | `boolean` | `false` | Completely hides the layer. |
+
+### Visual & Performance Details
+- **Three layered waves**: Back wave (`--coffee`, 35%), Middle wave (`--mocha`, 50%, opposite direction), Front wave (`--espresso`, 70%) with a `6px` `--cream` **"crema" foam crest** and `2px` specular meniscus line.
+- **Surface refraction strip**: A `28px` strip positioned at the waterline uses an SVG `feTurbulence` + `feDisplacementMap` (`scale="4"`) filter only at the surface.
+- **Submerged color flip & split headings**: Throttled rAF checks `[data-submerge]` vertical centers against `surfaceY`, and sets `--split-y` on `[data-submerge-split]` headings crossing the waterline using `background-clip: text`.
+- **Adaptive FPS & Reduced Motion**: Automatically pauses when `document.hidden`, degrades waves/bubbles/displacement if FPS drops, and under `prefers-reduced-motion: reduce` renders a static partial fill (`24%`) with instant scroll color flips and zero wave/bubble/intro motion.
 
 ---
 
-## 3. Pour-Coffee Scroll Effect (`PourCoffeeBackground.tsx`)
-
-- Fixed full-viewport backdrop (`pointer-events: none; z-0`) over the `--cream` background so the page reads like coffee poured into a steamed-milk cup.
-- Three layered SVG sine-wave paths:
-  - Back wave: `--coffee` at `35%` opacity (`.lamplit-wave-slow`)
-  - Middle wave: `--mocha` at `50%` opacity (`.lamplit-wave-mid`)
-  - Front wave: `--espresso` at `70%` opacity (`.lamplit-wave-fast`) with a `4px` `--cream` **"crema" foam line** along the top crest
-- Vertical rise (`8%` to `88%`) uses `requestAnimationFrame` + passive `scroll` listener with GPU `transform: translate3d(...)`.
-- Disabled inside the Digital Reader (`/read`) and Live Reading Rooms (`/rooms/:roomId`). Under `prefers-reduced-motion: reduce`, displays a static `26%` partial fill with no wave motion.
-
----
-
-## 4. Book Flip Reader (`BookFlipReader.tsx` & `pagination.ts`)
+## 3. Book Flip Reader (`BookFlipReader.tsx` & `pagination.ts`)
 
 - Code-split via `React.lazy` in `ReaderPage.tsx`.
 - `pagination.ts` recomputes page breaks on container resize (`ResizeObserver`) and `fontSize` / `lineHeight` changes.
