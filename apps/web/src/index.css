@@ -6,7 +6,7 @@
   :root {
     --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-serif: "Lora", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-    --font-cursive: "Caveat", cursive, ui-serif, Georgia, serif;
+    --font-cursive: "Great Vibes", "Snell Roundhand", cursive;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* Core Coffee-House Palette (Light) */
@@ -32,9 +32,9 @@
     --sage-accent-rgb: 138 154 123;
 
     /* Glassy opaque-ish surface tokens for high WCAG AA readability over CoffeePour */
-    --surface-glass: rgba(255, 250, 242, 0.92);
+    --surface-glass: rgba(255, 250, 242, 0.94);
     --surface-border: rgba(123, 82, 57, 0.16);
-    --navbar-glass: rgba(250, 245, 236, 0.9);
+    --navbar-glass: rgba(250, 245, 236, 0.92);
     --shadow-soft: 0 6px 20px -6px rgb(59 36 24 / 0.12);
 
     /* Semantic Tokens (Light) */
@@ -78,7 +78,7 @@
 
   /* Soothing Warm Charcoal Dark Mode */
   .dark {
-    --surface-glass: rgba(38, 32, 30, 0.92);
+    --surface-glass: rgba(42, 35, 32, 0.94);
     --surface-border: rgba(255, 235, 210, 0.08);
     --navbar-glass: rgba(28, 25, 23, 0.88);
     --shadow-soft: 0 8px 24px -6px rgb(0 0 0 / 0.36);
@@ -246,11 +246,45 @@
 @keyframes lamplit-handwrite-reveal {
   0% {
     clip-path: inset(0 100% 0 0);
-    opacity: 0.15;
+    opacity: 0.25;
+    filter: blur(2px);
+  }
+  20% {
+    opacity: 1;
+    filter: blur(0px);
   }
   100% {
     clip-path: inset(0 0% 0 0);
     opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes lamplit-pen-nib-travel {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  90% {
+    opacity: 0.9;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes lamplit-author-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 0.6;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -300,8 +334,40 @@
 }
 
 .lamplit-handwrite {
-  animation: lamplit-handwrite-reveal 1.6s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  will-change: clip-path, opacity;
+  animation: lamplit-handwrite-reveal 3.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: clip-path, opacity, filter;
+}
+
+.lamplit-pen-nib {
+  animation: lamplit-pen-nib-travel 3.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: left, opacity;
+}
+
+.lamplit-handwrite-footer {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+}
+
+.lamplit-handwrite-footer-active {
+  animation: lamplit-handwrite-reveal 4.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: clip-path, opacity, filter;
+}
+
+.lamplit-pen-nib-footer {
+  opacity: 0;
+}
+
+.lamplit-pen-nib-footer-active {
+  animation: lamplit-pen-nib-travel 4.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: left, opacity;
+}
+
+.lamplit-footer-author {
+  opacity: 0;
+}
+
+.lamplit-footer-author-active {
+  animation: lamplit-author-fade 0.6s ease-out 4.9s forwards;
 }
 
 .lamplit-cup-steam-1 {
@@ -315,7 +381,7 @@
 }
 
 .lamplit-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
 }
 
 .dark .lamplit-grain {
@@ -351,12 +417,28 @@
   .lamplit-lamp-glow,
   .lamplit-scroll-cue,
   .lamplit-handwrite,
+  .lamplit-handwrite-footer,
+  .lamplit-handwrite-footer-active,
+  .lamplit-footer-author,
+  .lamplit-footer-author-active,
+  .lamplit-pen-nib,
+  .lamplit-pen-nib-footer-active,
   .lamplit-cup-steam-1,
   .lamplit-cup-steam-2,
   .lamplit-cup-steam-3 {
     animation: none !important;
     clip-path: none !important;
+    filter: none !important;
     opacity: 1 !important;
+  }
+  .lamplit-pen-nib,
+  .lamplit-pen-nib-footer,
+  .lamplit-pen-nib-footer-active {
+    display: none !important;
+  }
+  .lamplit-footer-author,
+  .lamplit-footer-author-active {
+    opacity: 0.6 !important;
   }
   .lamplit-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
   .lamplit-book-leaf { transition: none !important; }

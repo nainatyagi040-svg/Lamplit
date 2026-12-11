@@ -54,9 +54,15 @@ export function DashboardPage() {
           <h1 className="font-serif font-bold tracking-tight leading-none text-[clamp(64px,11vw,140px)]">
             Lamplit
           </h1>
-          <p className="font-cursive font-medium text-[clamp(22px,3vw,34px)] tracking-wide text-mocha dark:text-[#f3e9dc] lamplit-handwrite inline-block">
-            A cup of coffee, a page at a time.
-          </p>
+          <div className="relative inline-block">
+            <p className="font-cursive font-normal text-[clamp(34px,4.5vw,60px)] tracking-[0.5px] leading-[1.2] text-mocha dark:text-[#f3e9dc] lamplit-handwrite">
+              A cup of coffee, a page at a time.
+            </p>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-caramel dark:bg-[#f3e9dc] shadow-[0_0_10px_rgba(160,110,63,0.85)] lamplit-pen-nib"
+            />
+          </div>
         </div>
 
         <a

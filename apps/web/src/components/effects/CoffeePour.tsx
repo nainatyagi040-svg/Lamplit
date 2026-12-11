@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 
 export interface CoffeePourProps {
   /** Simplified flat tint for Digital Reader and Live Reading Rooms. */
   simplified?: boolean;
   /** Hide kettle & stream on non-Dashboard routes, showing only calm bottom liquid. */
   calmLiquidOnly?: boolean;
+  /** Current pathname/route key to trigger target recomputation on navigation. */
+  routeKey?: string;
   /** Completely hide the CoffeePour overlay. */
   disabled?: boolean;
 }
@@ -51,6 +52,38 @@ interface DetachedDrop {
   speed: number;
 }
 
+export function easeOutCubic(t: number): number {
+  const clamped = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - clamped, 3);
+}
+
+/**
+ * Computes the target surface Y coordinate in viewport pixels:
+ * - Short pages that barely scroll still sit at >= 35% of viewport height
+ * - Tall pages map progress = scrollY / (scrollHeight - viewportHeight) via easeOutCubic
+ * - At progress > 0.98 overshoots up to -60px so zero cream gap remains above the coffee
+ */
+export function computeTargetSurfaceY(
+  scrollY: number,
+  scrollHeight: number,
+  viewportHeight: number
+): number {
+  const vh = Math.max(1, viewportHeight);
+  const maxScroll = scrollHeight - vh;
+
+  if (maxScroll <= 24) {
+    return vh * (1 - 0.35);
+  }
+
+  const progress = Math.min(1, Math.max(0, scrollY / maxScroll));
+  const eased = easeOutCubic(progress);
+  const minFloor = maxScroll < 200 ? 0.35 : 0.08;
+  const level = Math.max(minFloor, eased);
+  const overshoot = progress > 0.98 ? ((progress - 0.98) / 0.02) * 60 : 0;
+
+  return vh * (1 - level) - overshoot;
+}
+
 /**
  * Computes stream width at spout (10-14px) and neck (6-8px) based on scroll speed & thickness factor.
  */
@@ -83,8 +116,8 @@ export function getSpoutScreenCoords(
     const ctm = anchorEl.getScreenCTM();
     if (ctm) {
       const pt = svgEl.createSVGPoint();
-      pt.x = Number(anchorEl.getAttribute('cx') ?? 12);
-      pt.y = Number(anchorEl.getAttribute('cy') ?? 66);
+      pt.x = Number(anchorEl.getAttribute('cx') ?? 14);
+      pt.y = Number(anchorEl.getAttribute('cy') ?? 65);
       const mapped = pt.matrixTransform(ctm);
       return { x: mapped.x, y: mapped.y };
     }
@@ -96,29 +129,45 @@ export function getSpoutScreenCoords(
   return { x: Math.max(120, fallbackW - 88), y: 112 };
 }
 
+function readActiveScrollMetrics(): { scrollY: number; scrollHeight: number; viewportHeight: number } {
+  const vh = window.innerHeight;
+  const overflowEl = document.querySelector<HTMLElement>('[data-scroll-container]');
+  if (overflowEl && overflowEl.scrollHeight > overflowEl.clientHeight + 4) {
+    return {
+      scrollY: overflowEl.scrollTop,
+      scrollHeight: overflowEl.scrollHeight,
+      viewportHeight: overflowEl.clientHeight || vh,
+    };
+  }
+  const doc = document.documentElement;
+  return {
+    scrollY: window.scrollY || doc.scrollTop || 0,
+    scrollHeight: Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0),
+    viewportHeight: vh,
+  };
+}
+
 export function CoffeePour({
   simplified = false,
   calmLiquidOnly = false,
+  routeKey = '',
   disabled = false,
 }: CoffeePourProps) {
-  const { scrollYProgress } = useScroll();
-  const fillRatioMotion = useTransform(scrollYProgress, [0, 1], [0.08, 0.62]);
-
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const potRef = useRef<HTMLDivElement | null>(null);
   const potSvgRef = useRef<SVGSVGElement | null>(null);
   const spoutAnchorRef = useRef<SVGCircleElement | null>(null);
   const gooGroupRef = useRef<SVGGElement | null>(null);
 
-  const targetLevelRef = useRef(0.08);
-  const currentLevelRef = useRef(0.08);
+  const targetSurfaceYRef = useRef<number | null>(null);
+  const currentSurfaceYRef = useRef<number | null>(null);
   const scrollVelocityRef = useRef(0);
-  const lastScrollProgressRef = useRef(0);
+  const lastScrollYRef = useRef(0);
   const lastScrollTimestampRef = useRef<number>(-10000);
 
   const pourExtensionRef = useRef(0);
   const streamThicknessRef = useRef(0);
-  const potTiltRef = useRef(-16); // -16deg rest, -40deg pouring
+  const potTiltRef = useRef(-16);
 
   const dropletsRef = useRef<SplashDroplet[]>([]);
   const ripplesRef = useRef<SurfaceRipple[]>([]);
@@ -128,18 +177,13 @@ export function CoffeePour({
 
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    const delta = Math.abs(latest - lastScrollProgressRef.current);
-    lastScrollProgressRef.current = latest;
-    if (delta > 0.0001) {
-      lastScrollTimestampRef.current = performance.now();
-      scrollVelocityRef.current = Math.min(1, scrollVelocityRef.current + delta * 30);
-    }
-  });
-
-  useMotionValueEvent(fillRatioMotion, 'change', (latest) => {
-    targetLevelRef.current = latest;
-  });
+  // Recompute target surfaceY immediately on route change
+  useEffect(() => {
+    if (disabled || simplified || typeof window === 'undefined') return;
+    const m = readActiveScrollMetrics();
+    targetSurfaceYRef.current = computeTargetSurfaceY(m.scrollY, m.scrollHeight, m.viewportHeight);
+    lastScrollYRef.current = m.scrollY;
+  }, [routeKey, disabled, simplified]);
 
   useEffect(() => {
     if (disabled || simplified || typeof window === 'undefined') {
@@ -189,55 +233,91 @@ export function CoffeePour({
       initParticles(w, h);
     };
 
-    const drawStaticFrame = (level: number) => {
+    const syncMetrics = (markScrollEvent: boolean) => {
+      const m = readActiveScrollMetrics();
+      targetSurfaceYRef.current = computeTargetSurfaceY(m.scrollY, m.scrollHeight, m.viewportHeight);
+      if (markScrollEvent) {
+        const dy = Math.abs(m.scrollY - lastScrollYRef.current);
+        lastScrollYRef.current = m.scrollY;
+        if (dy > 0.5) {
+          lastScrollTimestampRef.current = performance.now();
+          scrollVelocityRef.current = Math.min(1, scrollVelocityRef.current + dy * 0.008);
+        }
+      }
+    };
+
+    const drawStaticFrame = (surfaceY: number) => {
       resizeCanvas();
       if (!ctx) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const surfaceY = h * (1 - level);
+      const clampedTop = Math.min(h, surfaceY);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
       const isDark = document.documentElement.classList.contains('dark');
-      const grad = ctx.createLinearGradient(0, surfaceY, 0, h);
+      const grad = ctx.createLinearGradient(0, clampedTop, 0, h);
       if (isDark) {
-        grad.addColorStop(0, 'rgba(90, 59, 34, 0.62)');
-        grad.addColorStop(1, 'rgba(58, 38, 22, 0.68)');
+        grad.addColorStop(0, 'rgba(90, 59, 34, 0.58)');
+        grad.addColorStop(1, 'rgba(58, 38, 22, 0.60)');
       } else {
-        grad.addColorStop(0, 'rgba(168, 112, 58, 0.58)');
-        grad.addColorStop(0.5, 'rgba(90, 58, 41, 0.62)');
-        grad.addColorStop(1, 'rgba(43, 22, 8, 0.66)');
+        grad.addColorStop(0, 'rgba(168, 112, 58, 0.56)');
+        grad.addColorStop(0.5, 'rgba(90, 58, 41, 0.58)');
+        grad.addColorStop(1, 'rgba(43, 22, 8, 0.60)');
       }
 
       ctx.fillStyle = grad;
-      ctx.fillRect(0, surfaceY, w, h - surfaceY);
+      ctx.fillRect(0, Math.min(0, clampedTop), w, h - Math.min(0, clampedTop));
 
-      ctx.fillStyle = isDark ? 'rgba(138, 106, 72, 0.35)' : 'rgba(217, 184, 138, 0.65)';
-      ctx.fillRect(0, surfaceY, w, 3.5);
+      if (clampedTop > -12) {
+        ctx.fillStyle = isDark ? 'rgba(138, 106, 72, 0.35)' : 'rgba(217, 184, 138, 0.65)';
+        ctx.fillRect(0, clampedTop, w, 3.5);
+      }
     };
 
+    syncMetrics(false);
+    if (currentSurfaceYRef.current === null) {
+      currentSurfaceYRef.current = targetSurfaceYRef.current ?? window.innerHeight * 0.65;
+    }
+
     if (isReduced) {
-      drawStaticFrame(0.18);
+      drawStaticFrame(targetSurfaceYRef.current ?? window.innerHeight * 0.65);
       const onReducedScroll = () => {
-        const doc = document.documentElement;
-        const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-        const p = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-        drawStaticFrame(0.08 + p * 0.54);
+        syncMetrics(false);
+        drawStaticFrame(targetSurfaceYRef.current ?? window.innerHeight * 0.65);
       };
       window.addEventListener('scroll', onReducedScroll, { passive: true });
-      return () => window.removeEventListener('scroll', onReducedScroll);
+      window.addEventListener('resize', onReducedScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', onReducedScroll);
+        window.removeEventListener('resize', onReducedScroll);
+      };
     }
 
     resizeCanvas();
-    window.addEventListener('resize', resizeCanvas, { passive: true });
+    const onScroll = () => syncMetrics(true);
+    const onResize = () => {
+      resizeCanvas();
+      syncMetrics(false);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && document.body) {
+      resizeObserver = new ResizeObserver(() => syncMetrics(false));
+      resizeObserver.observe(document.body);
+    }
 
     let rafId = 0;
     let lastTime = performance.now();
     let impactCooldown = 0;
 
     const spawnCrownSplash = (impactX: number, surfaceY: number, intensity: number) => {
+      if (surfaceY < 16) return;
       const count = Math.round(5 + intensity * 7);
       for (let i = 0; i < count; i++) {
         if (dropletsRef.current.length >= 34) break;
@@ -282,12 +362,20 @@ export function CoffeePour({
       lastTime = now;
       const t = now * 0.001;
 
-      currentLevelRef.current +=
-        (targetLevelRef.current - currentLevelRef.current) * Math.min(1, dt * 8);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const targetY = targetSurfaceYRef.current ?? h * 0.65;
+      const currentY = currentSurfaceYRef.current ?? targetY;
+
+      // Smooth lerp (~0.08 per 60Hz frame)
+      const lerpAlpha = 1 - Math.pow(1 - 0.08, dt * 60);
+      currentSurfaceYRef.current = currentY + (targetY - currentY) * lerpAlpha;
+      const surfaceY = currentSurfaceYRef.current;
+
       scrollVelocityRef.current = Math.max(0, scrollVelocityRef.current * Math.pow(0.08, dt));
 
       const idleMs = now - lastScrollTimestampRef.current;
-      const isActivelyPouring = !calmLiquidOnly && idleMs < 1000;
+      const isActivelyPouring = !calmLiquidOnly && idleMs < 1000 && surfaceY > 8;
 
       if (isActivelyPouring) {
         pourExtensionRef.current = Math.min(1, pourExtensionRef.current + dt / 0.6);
@@ -299,7 +387,6 @@ export function CoffeePour({
         }
       }
 
-      // Kettle tilt (-40deg pour -> -16deg rest) + slow 1.5px sway
       const targetTilt = isActivelyPouring ? -40 : -16;
       potTiltRef.current += (targetTilt - potTiltRef.current) * Math.min(1, dt * 4.5);
       const potSwayY = Math.sin(t * 1.1) * 1.5;
@@ -308,19 +395,17 @@ export function CoffeePour({
         potRef.current.style.transform = `translate3d(0, ${potSwayY.toFixed(2)}px, 0) rotate(${potTiltRef.current.toFixed(2)}deg)`;
       }
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      const surfaceY = h * (1 - currentLevelRef.current);
-
-      // Compute exact spout coordinates directly from the SVG via getScreenCTM
       const spout = getSpoutScreenCoords(potSvgRef.current, spoutAnchorRef.current, w);
       const spoutX = spout.x;
       const spoutY = spout.y;
-      const arcOutX = 28; // small 20-30px horizontal curve out of spout opening
+      const arcOutX = 28;
       const impactX = spoutX - arcOutX;
 
       const streamActive =
-        !calmLiquidOnly && streamThicknessRef.current > 0.03 && pourExtensionRef.current > 0.02;
+        !calmLiquidOnly &&
+        streamThicknessRef.current > 0.03 &&
+        pourExtensionRef.current > 0.02 &&
+        surfaceY > spoutY + 10;
       const streamTipY = spoutY + Math.max(0, surfaceY - spoutY) * pourExtensionRef.current;
       const streamHittingSurface = streamActive && pourExtensionRef.current >= 0.92;
 
@@ -379,7 +464,8 @@ export function CoffeePour({
         const foamColor = isDark ? 'rgba(138, 106, 72, 0.36)' : 'rgba(217, 184, 138, 0.72)';
         const bubbleAlphaScale = isDark ? 0.45 : 1;
         const steamAlphaScale = isDark ? 0.35 : 1;
-        const liquidAlpha = isDark ? 0.64 : 0.6;
+        // Capped at <= 0.60 so content always remains readable behind the cards
+        const liquidAlpha = 0.58;
 
         // 1. Back sine wave layer
         ctx.beginPath();
@@ -390,11 +476,12 @@ export function CoffeePour({
         }
         ctx.lineTo(w, h);
         ctx.closePath();
-        ctx.fillStyle = isDark ? 'rgba(58, 38, 22, 0.36)' : 'rgba(90, 58, 41, 0.32)';
+        ctx.fillStyle = isDark ? 'rgba(58, 38, 22, 0.30)' : 'rgba(90, 58, 41, 0.26)';
         ctx.fill();
 
-        // 2. Main soft liquid pool (0.55 - 0.70 ambient opacity)
-        const liquidGrad = ctx.createLinearGradient(0, surfaceY, 0, h);
+        // 2. Main soft liquid pool (opacity capped at 0.58, rising up to overshoot -60px)
+        const gradTop = Math.max(-60, surfaceY);
+        const liquidGrad = ctx.createLinearGradient(0, gradTop, 0, h);
         liquidGrad.addColorStop(0, caramelColor);
         liquidGrad.addColorStop(0.42, coffeeColor);
         liquidGrad.addColorStop(1, espressoColor);
@@ -402,6 +489,7 @@ export function CoffeePour({
         ctx.beginPath();
         ctx.moveTo(0, h);
         const crestPoints: Array<{ x: number; y: number }> = [];
+        const waveAmp = surfaceY <= 0 ? 2.5 : 5;
         for (let x = 0; x <= w; x += 14) {
           const distImpact = Math.abs(x - impactX);
           const impactSwirl =
@@ -410,8 +498,8 @@ export function CoffeePour({
               : 0;
           const wy =
             surfaceY +
-            Math.sin(x * 0.016 - t * 2.0) * 5 +
-            Math.cos(x * 0.008 + t * 0.9) * 2.5 +
+            Math.sin(x * 0.016 - t * 2.0) * waveAmp +
+            Math.cos(x * 0.008 + t * 0.9) * 2 +
             impactSwirl;
           crestPoints.push({ x, y: wy });
           ctx.lineTo(x, wy);
@@ -423,16 +511,18 @@ export function CoffeePour({
         ctx.fill();
         ctx.globalAlpha = 1;
 
-        // 3. Soft crema foam band along crest
-        ctx.beginPath();
-        crestPoints.forEach((pt, idx) => {
-          if (idx === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        });
-        ctx.strokeStyle = foamColor;
-        ctx.lineWidth = 3.5;
-        ctx.lineCap = 'round';
-        ctx.stroke();
+        // 3. Soft crema foam band along crest (when crest is in/near viewport)
+        if (surfaceY > -12) {
+          ctx.beginPath();
+          crestPoints.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = foamColor;
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
 
         if (streamHittingSurface) {
           ctx.beginPath();
@@ -451,8 +541,8 @@ export function CoffeePour({
           ctx.globalAlpha = 1;
         }
 
-        // 4. Tapered stream from exact spout mouth (25px parabolic arc -> straight gravity fall)
-        if (streamActive && streamTipY > spoutY + 4) {
+        // 4. Tapered stream from exact spout mouth (28px parabolic arc -> vertical gravity fall)
+        if (streamActive) {
           const { spoutWidth, neckWidth, capWidth } = computeTaperedStreamWidths(
             scrollVelocityRef.current,
             streamThicknessRef.current
@@ -465,7 +555,6 @@ export function CoffeePour({
             const p = i / steps;
             const y = spoutY + (streamTipY - spoutY) * p;
             const dy = y - spoutY;
-            // First ~28px curves out of the spout mouth; afterwards falls vertically with tiny sine ripple
             const arcRatio = dy < 28 ? 1 - Math.pow(1 - dy / 28, 2) : 1;
             const centerX =
               spoutX -
@@ -508,12 +597,11 @@ export function CoffeePour({
           }
           ctx.closePath();
 
-          ctx.globalAlpha = isDark ? 0.72 : 0.9;
+          ctx.globalAlpha = isDark ? 0.68 : 0.88;
           ctx.fillStyle = streamGrad;
           ctx.fill();
           ctx.globalAlpha = 1;
 
-          // Thin glossy highlight along left side of stream
           ctx.beginPath();
           for (let i = 0; i < leftEdge.length; i++) {
             const hx = leftEdge[i].x + 1.4;
@@ -538,7 +626,7 @@ export function CoffeePour({
             ctx.beginPath();
             ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
             ctx.fillStyle = caramelColor;
-            ctx.globalAlpha = d.alpha * (isDark ? 0.6 : 0.88);
+            ctx.globalAlpha = d.alpha * (isDark ? 0.55 : 0.85);
             ctx.fill();
             nextDroplets.push(d);
           }
@@ -564,18 +652,19 @@ export function CoffeePour({
         ripplesRef.current = nextRipples;
         ctx.globalAlpha = 1;
 
-        // 7. Tiny sinking/rising bubbles
+        // 7. Tiny bubbles inside liquid
+        const minBubbleY = Math.max(8, surfaceY + 6);
         for (const b of bubblesRef.current) {
           b.vy -= 55 * dt;
           b.vy = Math.max(-24, b.vy);
           b.y += b.vy * dt;
           b.x += Math.sin(t + b.phase) * 4.5 * dt;
-          if (b.y < surfaceY + 5) {
+          if (b.y < minBubbleY) {
             b.y = h - 4 - Math.random() * 18;
             b.x = Math.random() * w;
             b.vy = -(10 + Math.random() * 12);
           }
-          if (b.y > surfaceY + 5) {
+          if (b.y > minBubbleY) {
             ctx.beginPath();
             ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
             ctx.fillStyle = `rgba(250, 245, 236, ${(b.alpha * bubbleAlphaScale).toFixed(3)})`;
@@ -583,24 +672,26 @@ export function CoffeePour({
           }
         }
 
-        // 8. Soft steam wisps
-        for (const s of steamRef.current) {
-          s.y -= s.speedY * dt;
-          s.x += Math.sin(t * 0.7 + s.phase) * s.drift * dt;
-          if (s.y < surfaceY - 190 || s.y > surfaceY) {
-            s.y = surfaceY - 8 - Math.random() * 20;
-            s.x = w * 0.25 + Math.random() * (w * 0.55);
+        // 8. Soft steam wisps when waterline is visible
+        if (surfaceY > 40) {
+          for (const s of steamRef.current) {
+            s.y -= s.speedY * dt;
+            s.x += Math.sin(t * 0.7 + s.phase) * s.drift * dt;
+            if (s.y < surfaceY - 190 || s.y > surfaceY) {
+              s.y = surfaceY - 8 - Math.random() * 20;
+              s.x = w * 0.25 + Math.random() * (w * 0.55);
+            }
+            const steamGrad = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.radius);
+            steamGrad.addColorStop(
+              0,
+              `rgba(250, 245, 236, ${(s.alpha * steamAlphaScale).toFixed(3)})`
+            );
+            steamGrad.addColorStop(1, 'rgba(250, 245, 236, 0)');
+            ctx.fillStyle = steamGrad;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            ctx.fill();
           }
-          const steamGrad = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.radius);
-          steamGrad.addColorStop(
-            0,
-            `rgba(250, 245, 236, ${(s.alpha * steamAlphaScale).toFixed(3)})`
-          );
-          steamGrad.addColorStop(1, 'rgba(250, 245, 236, 0)');
-          ctx.fillStyle = steamGrad;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
 
@@ -615,7 +706,9 @@ export function CoffeePour({
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resizeCanvas);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [calmLiquidOnly, disabled, simplified]);
@@ -692,14 +785,8 @@ export function CoffeePour({
             {/* Exact spout opening anchor transformed by getScreenCTM */}
             <circle ref={spoutAnchorRef} cx="14" cy="65" r="1" opacity="0" />
 
-            {/* Spout interior dark opening (behind upper rim, stream emerges here) */}
-            <ellipse
-              cx="14"
-              cy="65"
-              rx="6"
-              ry="7"
-              fill="var(--espresso-deep)"
-            />
+            {/* Spout interior dark opening */}
+            <ellipse cx="14" cy="65" rx="6" ry="7" fill="var(--espresso-deep)" />
 
             {/* Spout body + upper ceramic lip */}
             <path
@@ -709,7 +796,6 @@ export function CoffeePour({
               strokeWidth="2.5"
               strokeLinejoin="round"
             />
-            {/* Ceramic pitcher body cropped off-screen to the right */}
             <path
               d="M 48 48 C 44 96 66 126 120 126 L 180 126 L 180 34 L 68 34 C 54 34 49 40 48 48 Z"
               fill="url(#lamplit-pot-body)"

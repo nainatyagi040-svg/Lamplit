@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { BackgroundAudioPlayer } from '@/components/audio/BackgroundAudioPlayer';
 import { CoffeePour } from '@/components/effects/CoffeePour';
+import { FooterQuote } from '@/components/layout/FooterQuote';
 import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import {
   useScrollSection,
@@ -84,6 +85,7 @@ export function AppShell() {
       <CoffeePour
         simplified={isDistractionFreeFocusRoute}
         calmLiquidOnly={!isDashboardRoute}
+        routeKey={location.pathname}
       />
 
       {/* Sticky Top Navbar */}
@@ -246,13 +248,15 @@ export function AppShell() {
 
       {/* Espresso Footer */}
       <footer className="relative z-[1] border-t border-[color:var(--surface-border)] bg-espresso dark:bg-[#1c1917] text-cream transition-colors duration-300">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-caramel" aria-hidden="true" />
-            <span className="font-serif font-semibold">Lamplit</span>
-            <span className="text-oat">· Read. Connect. Grow.</span>
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+            <div className="flex items-center gap-2 shrink-0">
+              <BookOpen className="h-4 w-4 text-caramel" aria-hidden="true" />
+              <span className="font-serif text-base font-semibold">Lamplit</span>
+            </div>
+            <FooterQuote />
           </div>
-          <p className="text-oat">
+          <p className="text-oat shrink-0">
             Student Digital Library & Silent Together Reading Rooms
           </p>
         </div>

@@ -1,36 +1,39 @@
 # Lamplit — UI & Design Token Notes
 
-Lamplit pairs a warm cream/espresso light theme with a calm warm-charcoal dark mode, frosted opaque-glass surfaces for guaranteed WCAG AA readability, a 100vh lamp Hero, Caveat cursive micro-copy, real Project Gutenberg/Open Library covers, a spout-anchored `<CoffeePour />` canvas, and a floating ambient audio control with a steaming cup icon.
+Lamplit pairs a warm cream/espresso light theme with a calm warm-charcoal dark mode, frosted opaque-glass surfaces for guaranteed WCAG AA readability, a 100vh lamp Hero, `@fontsource/great-vibes` calligraphy animations, real book covers + live internet library search, a full-fill spout-anchored `<CoffeePour />` canvas, and a floating ambient audio control with a steaming cup icon.
 
 ---
 
 ## 1. Design Tokens & Typography (`apps/web/src/index.css` & `tailwind.config.ts`)
 
 ### Light Mode Tokens
-- `--cream`: `#FAF5EC` (page background), `--surface-glass`: `rgba(255, 250, 242, 0.92)` with `backdrop-blur-[8px]` and `--surface-border`: `rgba(123, 82, 57, 0.16)`
-- `--foreground`: `#3B2418` (`13.92:1` on `#FFFAF2`), `--muted-foreground`: `#6B4730` (`7.87:1` on `#FFFAF2`)
+- `--cream`: `#FAF5EC` (page background), `--surface-glass`: `rgba(255, 250, 242, 0.94)` with `backdrop-blur-[8px]` and `--surface-border`: `rgba(123, 82, 57, 0.16)`
+- `--foreground`: `#3B2418`, `--muted-foreground`: `#6B4730`
 - `--caramel`: `#A06E3F` (buttons, active nav pill), `--mocha`: `#7B5239` (headings, icons), `--foam`: `#D9B88A`
 
 ### Soothing Dark Mode Tokens (`.dark`, `300ms` smooth transition)
-- Page background: `#1c1917` → `#231d1a` subtle vertical gradient (grain overlay removed in dark mode)
-- `--surface-glass`: `rgba(38, 32, 30, 0.92)` (`--card`: `#2a2320`), `--surface-border`: `rgba(255, 235, 210, 0.08)`
-- `--foreground`: `#f3e9dc` (`14.57:1` on `#1c1917`, `12.87:1` on `#2a2320`)
-- `--muted-foreground`: `#bfae9b` (`8.11:1` on `#1c1917`, `7.17:1` on `#2a2320`)
-- `--primary`: muted amber `#c9955a` with `#1c1917` text (`6.60:1`)
+- Page background: `#1c1917` → `#231d1a` subtle vertical gradient (grain overlay suppressed in dark mode)
+- `--surface-glass`: `rgba(42, 35, 32, 0.94)` (`--card`: `#2a2320`), `--surface-border`: `rgba(255, 235, 210, 0.08)`
+- `--foreground`: `#f3e9dc`, `--muted-foreground`: `#bfae9b`
+- `--primary`: muted amber `#c9955a` with `#1c1917` text
 
-### Typography
+### Typography & Calligraphy (`@fontsource/great-vibes`)
 - Headings: **`--font-serif`** (`Lora`)
 - Body/UI: **`--font-sans`** (`Inter`)
-- Cursive accents: **`--font-cursive`** (`Caveat`, `font-display: swap`) — Hero tagline `"A cup of coffee, a page at a time."` (1.6s handwriting reveal), Explore Library `"Brew a cup, find your next chapter."`, and Reading Rooms `"Grab your coffee, find your quiet corner."`.
+- Calligraphy: **`"Great Vibes", "Snell Roundhand", cursive`** (weight `400`, `letter-spacing: 0.5px`, bundled via `@fontsource/great-vibes` in `apps/web/src/main.tsx`)
+  - **Hero tagline** (`"A cup of coffee, a page at a time."`, `clamp(34px, 4.5vw, 60px)`): `3.2s` pen-writing left-to-right `clip-path` reveal + blur-to-crisp transition + traveling glowing pen-nib dot (instant under `prefers-reduced-motion`).
+  - **Footer quote** (`apps/web/src/data/quotes.js` + `FooterQuote.tsx`): selects 1 non-repeating quote per load via `localStorage`, triggers on `IntersectionObserver` (`threshold: 0.6`, once) with a `4.5s` pen reveal, `0.4s`-delayed uppercase Inter attribution, and faint warm candlelight glow in dark mode.
+  - **Section micro-lines**: Explore Library (`"Brew a cup, find your next chapter."`) and Reading Rooms (`"Grab your coffee, find your quiet corner."`).
 
 ---
 
 ## 2. Layering & `<CoffeePour />` (`apps/web/src/components/effects/CoffeePour.tsx`)
 
 - `<CoffeePour />` is fixed at **`z-0`** (`pointer-events: none`), while `<main>` and `<footer>` sit at **`z-[1]`** and the sticky navbar sits at **`z-40`**.
-- **Kettle & Spout Tracking**: On the Dashboard (`/` and `/dashboard`), the ceramic kettle SVG sits at the top-right corner (`coffee-pot-source`) and tilts from `-16deg` (idle) to `-40deg` (pouring) when scrolling. Its `<circle ref={spoutAnchorRef}>` is transformed via `getScreenCTM()` so the stream starts precisely inside the spout mouth across resizes and sway motion.
-- **Draw Order**: `<canvas>` (stream + waves + splashes + bubbles + steam) renders before the kettle SVG so the spout mouth overlaps the stream start and coffee visibly emerges from it.
-- **Calm Non-Dashboard Mode (`calmLiquidOnly`)**: Other routes hide the kettle and stream and render only the soft ambient liquid (`0.58–0.64` opacity; dark roast `#3a2616`→`#5a3b22` with `#8a6a48` foam in dark mode). Inside the Book Reader and Live Reading Rooms, `simplified` renders a flat low-opacity tint.
+- **Full-Viewport Fill Physics**: Tracks scroll progress across window or scrollable wrapper, recomputes via `ResizeObserver` and route changes, smooths with `0.08` lerp, enforces `>= 35%` fill on short pages, and maps `surfaceY = viewportHeight * (1 - easeOutCubic(progress))` with `-60px` overshoot at `progress > 0.98` so coffee fills behind the navbar with zero cream gap at the bottom of scroll. Liquid opacity stays capped (`<= 0.58`) for readability.
+- **Kettle & Spout Tracking**: On the Dashboard (`/` and `/dashboard`), the ceramic kettle SVG sits at the top-right corner (`coffee-pot-source`) and pours only while scrolling (stopping ~1s after idle). Its `<circle ref={spoutAnchorRef}>` is transformed via `getScreenCTM()` so the stream starts inside the spout opening, curves out, and falls straight.
+- **Draw Order**: `<canvas>` (stream + waves + splashes + bubbles + steam) renders before the kettle SVG so the spout mouth overlaps the stream start.
+- **Calm Non-Dashboard Mode (`calmLiquidOnly`)**: Other routes hide the kettle and stream and render only the soft ambient liquid (`#3a2616`→`#5a3b22` with `#8a6a48` foam in dark mode). Inside the Book Reader and Live Reading Rooms, `simplified` renders a flat low-opacity tint.
 
 ---
 

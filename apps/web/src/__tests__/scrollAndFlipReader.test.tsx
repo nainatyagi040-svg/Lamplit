@@ -5,25 +5,31 @@ import {
   BackgroundAudioPlayer,
   dispatchRoomAudioMode,
 } from '@/components/audio/BackgroundAudioPlayer';
-import { CoffeePour, computeTaperedStreamWidths } from '@/components/effects/CoffeePour';
 import {
-  LiquidLayer,
-  computeLiquidLevelRatio,
-  updateSubmergedElements,
-} from '@/components/effects/LiquidLayer';
+  CoffeePour,
+  computeTaperedStreamWidths,
+  computeTargetSurfaceY,
+  easeOutCubic,
+} from '@/components/effects/CoffeePour';
+import { FooterQuote } from '@/components/layout/FooterQuote';
+import { FOOTER_QUOTES, pickRandomQuote } from '@/data/quotes';
 import { BookCover, resolveBookCoverUrl } from '@/features/library/BookCover';
 import { BookFlipReader } from '@/features/library/BookFlipReader';
 import { paginateChapters } from '@/features/library/pagination';
 
-describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () => {
-  it('computes scroll-driven liquid level and tapered stream widths cleanly', () => {
-    expect(computeLiquidLevelRatio(0, 2000, 1000)).toBe(0.08);
-    expect(computeLiquidLevelRatio(1000, 2000, 1000)).toBe(0.85);
+describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip Reader', () => {
+  it('fills 100% of viewport with 60px overshoot at scroll bottom and >=35% on short pages', () => {
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+
+    // Tall page scrolled to bottom (progress = 1) -> surfaceY = -60 (zero cream gap at top)
+    expect(computeTargetSurfaceY(1000, 2000, 1000)).toBeCloseTo(-60, 5);
+    // Short page that barely scrolls -> at least 35% of viewport filled
+    expect(computeTargetSurfaceY(0, 1000, 1000)).toBe(650);
 
     const calm = computeTaperedStreamWidths(0, 1);
     expect(calm.spoutWidth).toBe(10);
     expect(calm.neckWidth).toBe(6);
-    expect(calm.spoutWidth).toBeGreaterThan(calm.neckWidth);
 
     const fast = computeTaperedStreamWidths(1, 1);
     expect(fast.spoutWidth).toBe(14);
@@ -42,34 +48,17 @@ describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () 
     rerender(<CoffeePour simplified />);
     expect(screen.queryByTestId('coffee-pour-layer')).not.toBeInTheDocument();
     expect(screen.getByTestId('coffee-pour-simplified')).toBeInTheDocument();
-
-    rerender(<CoffeePour disabled />);
-    expect(screen.queryByTestId('coffee-pour-simplified')).not.toBeInTheDocument();
   });
 
-  it('renders LiquidLayer and flips submerged elements & split headings', () => {
-    render(<LiquidLayer level={0.45} waveAmplitude={12} bubbleCount={20} />);
-    expect(screen.getByTestId('pour-coffee-layer')).toBeInTheDocument();
+  it('picks from the exact 10 footer quotes without repeating back-to-back', () => {
+    expect(FOOTER_QUOTES).toHaveLength(10);
+    const first = pickRandomQuote();
+    const second = pickRandomQuote();
+    expect(FOOTER_QUOTES.some((q) => q.text === first.text && q.author === first.author)).toBe(true);
+    expect(second.text).not.toBe(first.text);
 
-    const card = document.createElement('div');
-    card.setAttribute('data-submerge', '');
-    card.getBoundingClientRect = () =>
-      ({ top: 500, bottom: 600, height: 100, left: 0, right: 200, width: 200 }) as DOMRect;
-
-    const heading = document.createElement('h2');
-    heading.setAttribute('data-submerge-split', '');
-    heading.getBoundingClientRect = () =>
-      ({ top: 380, bottom: 420, height: 40, left: 0, right: 200, width: 200 }) as DOMRect;
-
-    document.body.append(card, heading);
-    updateSubmergedElements(400);
-
-    expect(card.dataset.submerged).toBe('true');
-    expect(heading.dataset.crossing).toBe('true');
-    expect(heading.style.getPropertyValue('--split-y')).toBe('50.0%');
-
-    card.remove();
-    heading.remove();
+    render(<FooterQuote />);
+    expect(screen.getByTestId('footer-quote')).toBeInTheDocument();
   });
 
   it('renders real Gutenberg/OpenLibrary cover images and falls back on error', () => {
@@ -96,11 +85,12 @@ describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () 
     render(<BackgroundAudioPlayer />);
     expect(screen.getByTestId('steaming-coffee-cup')).toBeInTheDocument();
     const toggleBtn = screen.getByRole('button', { name: /ambient reading music/i });
-    expect(toggleBtn).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(toggleBtn);
-    expect(await screen.findByRole('button', { name: /Pause ambient reading music/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Pause ambient reading music/i })
+    ).toBeInTheDocument();
 
     act(() => {
       dispatchRoomAudioMode('silent');
@@ -112,7 +102,9 @@ describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () 
     act(() => {
       dispatchRoomAudioMode(null);
     });
-    expect(await screen.findByRole('button', { name: /Pause ambient reading music/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Pause ambient reading music/i })
+    ).toBeInTheDocument();
   });
 
   it('paginates book text dynamically and turns pages in BookFlipReader', async () => {

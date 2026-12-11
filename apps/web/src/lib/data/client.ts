@@ -82,6 +82,24 @@ export interface IDataClient {
       progressPercent?: number;
     }
   ): Promise<UserBook>;
+  saveExternalBookToShelf(
+    userId: string,
+    input: {
+      externalId: string;
+      title: string;
+      authors: string[];
+      description: string;
+      coverUrl: string | null;
+      isbn: string | null;
+      sourceUrl: string | null;
+      readLink?: string;
+      previewLink?: string;
+      buyLink?: string;
+      priceAmount?: number;
+      priceCurrency?: string;
+      availability?: string;
+    }
+  ): Promise<{ book: Book; userBook: UserBook }>;
 
   // Bookmarks, Notes & Reviews
   listBookmarks(userId: string, bookId: string): Promise<Bookmark[]>;

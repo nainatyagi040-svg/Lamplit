@@ -29,11 +29,13 @@
 - Added `supabase/migrations/0002_community_and_productivity.sql`.
 - Built `CommunityPage` (book clubs, chapter discussions, quotes/updates, appreciation reactions, follows) and enhanced `MyProgressPage` (14-day streak calendar, solo Pomodoro timer, semester lists, personal milestones).
 
-### UI/UX Upgrade (`cc32ee1`)
-- Updated palette tokens (`--ivory`, `--pale-sage`, `--forest-sage`, `--forest-deep`, `--coffee`, `--coffee-dark`, `#2E2A25`) and typography (`Lora` serif headings + `Inter` sans body).
+### UI/UX Upgrade (`cc32ee1`) & Live Library / Visual Polish (Parts 1–4)
+- Updated warm cream (`#FAF5EC`) & calm warm-charcoal dark (`#1c1917` / `#2a2320` / `#c9955a`) palette tokens with `rgba(255, 250, 242, 0.94)` / `rgba(42, 35, 32, 0.94)` frosted surfaces (`backdrop-filter: blur(8px)`) and WCAG AA contrast.
 - Transformed the workspace into a single continuous scroll-first experience (`ScrollWorkspacePage` + sticky top nav with `IntersectionObserver` active highlight & hash sync + `ProgressiveSectionList` + `RevealOnScroll`).
-- Added the `PourCoffeeBackground` inline SVG scroll-driven coffee-fill effect (respecting `prefers-reduced-motion` and disabled in Reader / Live Rooms).
+- Built `<CoffeePour />` full-viewport scroll fill (`easeOutCubic` with `-60px` top overshoot at `progress > 0.98`, `>= 35%` fill on short pages, `0.08` lerp, `ResizeObserver`, capped opacity `<= 0.58`) with a Dashboard-only ceramic kettle whose pour stream tracks the SVG spout via `getScreenCTM()`.
+- Bundled `@fontsource/great-vibes` calligraphy for the hero tagline (`3.2s` pen-writing reveal + traveling pen-nib dot) and `IntersectionObserver`-triggered footer quote (`apps/web/src/data/quotes.js`, `4.5s` pen reveal + `0.4s`-delayed attribution, instant under `prefers-reduced-motion`).
 - Added the code-split CSS 3D two-page `BookFlipReader` with dynamic resize/typography pagination, arrow-key/click/swipe page turns, and Scroll Mode fallback toggle.
+- Replaced the fixed 6-book library view in `ExploreLibraryPage` with live parallel search (`Promise.allSettled` + `AbortController` + `400ms` debounce) across Google Books, Open Library, and Gutendex, merged/deduplicated by ISBN/title+author, 16 suggested books cached for 24h in `localStorage`, availability badges (`Free`, `Borrow free`, `en-IN` price), Details modal with Amazon.in / Flipkart links, filters/sorting, and `supabase/migrations/0003_external_books.sql` support for saving external books to My Books.
 
 ---
 
@@ -55,7 +57,7 @@ npm run dev
 
 ## 3. How to Connect Real Supabase
 
-1. Run `supabase/migrations/0001_initial_schema.sql`, `supabase/migrations/0002_community_and_productivity.sql`, and `supabase/seed.sql` in your Supabase SQL Editor.
+1. Run `supabase/migrations/0001_initial_schema.sql`, `supabase/migrations/0002_community_and_productivity.sql`, `supabase/migrations/0003_external_books.sql`, and `supabase/seed.sql` in your Supabase SQL Editor.
 2. Copy `.env.example` values into `apps/web/.env` and `apps/api/.env` (`VITE_DATA_MODE=supabase`, `API_DATA_MODE=supabase`).
 3. Restart `npm run dev`.
 
@@ -66,7 +68,7 @@ npm run dev
 Executed after final implementation changes (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test`):
 
 - **Typecheck:** `apps/api` and `apps/web` passed with 0 errors.
-- **Lint:** `apps/api` passed with 0 errors; `apps/web` passed with 0 errors (5 `react-refresh/only-export-components` warnings on helper exports).
+- **Lint:** `apps/api` passed with 0 errors; `apps/web` passed with 0 errors (14 `react-refresh/only-export-components` warnings on helper exports).
 - **Build:** `tsc -p tsconfig.json` (`apps/api`) and `tsc -b && vite build` (`apps/web`, with code-split chunks for `BookFlipReader`, `ReaderPage`, `RoomViewPage`, `BookDetailsPage`, `ProfileSettingsPage`, and `AdminModerationPage`) succeeded.
 - **Automated Tests (`vitest run`):**
   - `apps/api`: **2 test files, 8 tests passed** (`api.test.ts`, `rlsPolicyCheck.test.ts`).

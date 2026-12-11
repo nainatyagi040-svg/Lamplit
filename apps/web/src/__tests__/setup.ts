@@ -50,6 +50,84 @@ if (typeof IntersectionObserver === 'undefined') {
   globalThis.IntersectionObserver = MockIntersectionObserver;
 }
 
+// Default offline-safe mock for live book APIs in jsdom tests
+globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+  const url = String(input);
+  if (url.includes('googleapis.com/books')) {
+    const q = new URL(url).searchParams.get('q') ?? '';
+    const isArt = q.toLowerCase().includes('art of war');
+    return new Response(
+      JSON.stringify({
+        items: [
+          {
+            id: isArt ? 'gb-art' : 'gb-atomic',
+            volumeInfo: {
+              title: isArt ? 'The Art of War' : 'Atomic Habits',
+              authors: [isArt ? 'Sun Tzu' : 'James Clear'],
+              description: isArt
+                ? 'Classic treatise on strategy and focus.'
+                : 'Practical guide to building good habits.',
+              categories: [isArt ? 'Classics' : 'Self-Growth'],
+              previewLink: 'https://books.google.co.in/books?id=demo',
+              industryIdentifiers: [
+                { type: 'ISBN_13', identifier: isArt ? '9781590302255' : '9780735211292' },
+              ],
+            },
+            saleInfo: isArt
+              ? { saleability: 'FREE' }
+              : {
+                  saleability: 'FOR_SALE',
+                  listPrice: { amount: 399, currencyCode: 'INR' },
+                  buyLink: 'https://books.google.co.in/buy/demo',
+                },
+            accessInfo: isArt ? { webReaderLink: 'https://books.google.co.in/read/demo' } : {},
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  if (url.includes('openlibrary.org/search.json')) {
+    return new Response(
+      JSON.stringify({
+        docs: [
+          {
+            key: '/works/OL123W',
+            title: 'Pride and Prejudice',
+            author_name: ['Jane Austen'],
+            isbn: ['9780141439518'],
+            ebook_access: 'public',
+            first_publish_year: 1813,
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  if (url.includes('gutendex.com/books')) {
+    const q = new URL(url).searchParams.get('search') ?? '';
+    const isArt = q.toLowerCase().includes('art of war');
+    return new Response(
+      JSON.stringify({
+        results: [
+          {
+            id: isArt ? 132 : 1342,
+            title: isArt ? 'The Art of War' : 'Pride and Prejudice',
+            authors: [{ name: isArt ? 'Tzu, Sun' : 'Austen, Jane' }],
+            subjects: ['Classic Literature'],
+            formats: {
+              'text/html': `https://www.gutenberg.org/ebooks/${isArt ? 132 : 1342}.html.images`,
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  return new Response('{}', { status: 404 });
+}) as typeof fetch;
+
 beforeEach(() => {
   resetMockDatabase();
+  window.localStorage.clear();
 });

@@ -60,6 +60,7 @@ function mapBook(row: Record<string, unknown>, categoryName?: string): Book {
     categoryId: row.category_id ? String(row.category_id) : null,
     categoryName,
     coverUrl: row.cover_url ? String(row.cover_url) : null,
+    isbn: row.isbn ? String(row.isbn) : null,
     contentText: String(row.content_text ?? ''),
     chapters: Array.isArray(row.chapters) ? (row.chapters as BookChapter[]) : [],
     pageCount: Number(row.page_count ?? 1),
@@ -346,6 +347,66 @@ export class SupabaseDataAdapter implements IDataClient {
       lastReadAt: data.last_read_at ? String(data.last_read_at) : null,
       updatedAt: String(data.updated_at),
     };
+  }
+
+  async saveExternalBookToShelf(
+    userId: string,
+    input: {
+      externalId: string;
+      title: string;
+      authors: string[];
+      description: string;
+      coverUrl: string | null;
+      isbn: string | null;
+      sourceUrl: string | null;
+      readLink?: string;
+      previewLink?: string;
+      buyLink?: string;
+      priceAmount?: number;
+      priceCurrency?: string;
+      availability?: string;
+    }
+  ): Promise<{ book: Book; userBook: UserBook }> {
+    const { data: existing } = await this.supabase
+      .from('books')
+      .select('*')
+      .eq('external_id', input.externalId)
+      .maybeSingle();
+
+    let bookRow = existing;
+    if (!bookRow) {
+      const { data: inserted, error } = await this.supabase
+        .from('books')
+        .insert({
+          external_id: input.externalId,
+          title: input.title,
+          author: input.authors.join(', ') || 'Unknown Author',
+          authors: input.authors,
+          description: input.description,
+          cover_url: input.coverUrl,
+          isbn: input.isbn,
+          source_url: input.sourceUrl,
+          read_link: input.readLink ?? null,
+          preview_link: input.previewLink ?? null,
+          buy_link: input.buyLink ?? null,
+          price_amount: input.priceAmount ?? null,
+          price_currency: input.priceCurrency ?? null,
+          availability: input.availability ?? null,
+          content_text: input.description || 'External edition',
+          chapters: [{ index: 0, title: 'Summary', content: input.description || '' }],
+          page_count: 1,
+          license: 'External Source',
+          created_by: userId,
+        })
+        .select('*')
+        .single();
+      if (error || !inserted) throw new Error(error?.message ?? 'Failed to save book.');
+      bookRow = inserted;
+    }
+
+    const book = mapBook(bookRow);
+    const userBook = await this.upsertUserBook(userId, book.id, { status: 'want_to_read' });
+    return { book, userBook };
   }
 
   async listBookmarks(userId: string, bookId: string): Promise<Bookmark[]> {

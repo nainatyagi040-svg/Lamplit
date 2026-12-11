@@ -403,6 +403,62 @@ export class MockDataAdapter implements IDataClient {
     return created;
   }
 
+  async saveExternalBookToShelf(
+    userId: string,
+    input: {
+      externalId: string;
+      title: string;
+      authors: string[];
+      description: string;
+      coverUrl: string | null;
+      isbn: string | null;
+      sourceUrl: string | null;
+    }
+  ): Promise<{ book: Book; userBook: UserBook }> {
+    const db = readDb();
+    let book = db.books.find(
+      (b) =>
+        b.id === input.externalId ||
+        (input.isbn && b.isbn === input.isbn) ||
+        (b.title.toLowerCase() === input.title.toLowerCase() &&
+          b.author.toLowerCase() === (input.authors[0] ?? '').toLowerCase())
+    );
+
+    if (!book) {
+      book = {
+        id: generateId(),
+        title: input.title,
+        author: input.authors.join(', ') || 'Unknown Author',
+        description: input.description,
+        categoryId: null,
+        categoryName: 'Library Search',
+        coverUrl: input.coverUrl,
+        isbn: input.isbn,
+        contentText: input.description || 'External digital edition.',
+        chapters: [
+          {
+            index: 0,
+            title: 'Edition Summary',
+            content:
+              input.description ||
+              `Saved from Explore Library. ${input.sourceUrl ? `Source: ${input.sourceUrl}` : ''}`,
+          },
+        ],
+        pageCount: 1,
+        keywords: [],
+        sourceUrl: input.sourceUrl,
+        license: 'External Source',
+        isStudentResource: false,
+        createdAt: new Date().toISOString(),
+      };
+      db.books.unshift(book);
+      writeDb(db);
+    }
+
+    const userBook = await this.upsertUserBook(userId, book.id, { status: 'want_to_read' });
+    return { book, userBook };
+  }
+
   // -------------------------------------------------------------------------
   // Bookmarks, Notes & Reviews
   // -------------------------------------------------------------------------
