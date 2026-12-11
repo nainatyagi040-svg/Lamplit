@@ -37,11 +37,11 @@ All colors, fonts, shadows, and theme presets live in **`apps/web/src/index.css`
 
 ## 4. `<CoffeePour />` & `<LiquidLayer />` (`apps/web/src/components/effects/`)
 
-- `<CoffeePour />` (`position: fixed; inset: 0; pointer-events: none; z-[5]`) uses `framer-motion` `useScroll` + `useTransform` and a single capped-DPR (`<= 2`) `<canvas>` plus an SVG `#lamplit-gooey` (`feGaussianBlur` + `feColorMatrix`) stream merge layer:
-  - Wobbling curved coffee stream from top (`#2b1608` → `#a8703a`) scaling in thickness with scroll progress.
-  - 2-wave rising coffee pool with `#d9b88a` crema foam crest & glossy specular highlight.
-  - Gravity splash droplets (20–40) + expanding surface ripples at the stream impact point, rising bubbles, and drifting steam wisps.
-  - Pauses when `document.hidden` is true, renders a static frame under `prefers-reduced-motion: reduce`, switches to darker tones in `.dark` mode, and simplifies to a flat tint inside the Reader and Live Rooms.
+- `<CoffeePour />` (`position: fixed; inset: 0; pointer-events: none; z-[5]`) sits strictly behind the navbar (`z-40`) and page content (`z-10`), using `framer-motion` `useScroll` + `useTransform` and a single capped-DPR (`<= 2`) `<canvas>`:
+  - **Visible source**: A tilted ceramic coffee pot SVG (`coffee-pot-source`) peeks in from the top-right edge (`-20deg` rest tilting smoothly to `-38deg` while pouring) with a gentle `1.6px` sway.
+  - **Tapered parabolic stream**: Starts only when scrolling (extending over `~0.6s`, thinning out and stopping after `~1s` idle), tapering from `10–14px` at the spout down to `6–8px` mid-fall, then widening into a rounded splash cap (`#2b1608` → `#a8703a` gradient, `0.9` opacity, glossy left highlight, plus SVG `#lamplit-gooey` detached droplets).
+  - **Impact & liquid**: 2-wave rising pool with `#d9b88a` crema foam crest swirling around impact, `5–12` crown splash droplets with gravity, expanding ripple rings, sinking/rising impact bubbles, and soft steam wisps.
+  - Pauses when `document.hidden` is true, renders a static ceramic pot and coffee pool (no stream) under `prefers-reduced-motion: reduce`, switches to darker tones in `.dark` mode, and simplifies to a flat tint inside the Reader and Live Rooms.
 - `<LiquidLayer />` (`level`, `waveAmplitude`, `colors`, `bubbleCount`, `simplified`, `disabled`) remains available alongside `updateSubmergedElements` for `--fg-current` color flipping and `--split-y` waterline split headings.
 
 ---

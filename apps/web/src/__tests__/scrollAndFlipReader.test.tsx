@@ -5,7 +5,7 @@ import {
   BackgroundAudioPlayer,
   dispatchRoomAudioMode,
 } from '@/components/audio/BackgroundAudioPlayer';
-import { CoffeePour, computePourStreamWidth } from '@/components/effects/CoffeePour';
+import { CoffeePour, computeTaperedStreamWidths } from '@/components/effects/CoffeePour';
 import {
   LiquidLayer,
   computeLiquidLevelRatio,
@@ -16,16 +16,24 @@ import { BookFlipReader } from '@/features/library/BookFlipReader';
 import { paginateChapters } from '@/features/library/pagination';
 
 describe('Scroll-First UI, CoffeePour, BookCover, Audio & Book Flip Reader', () => {
-  it('computes scroll-driven liquid level and stream width cleanly', () => {
+  it('computes scroll-driven liquid level and tapered stream widths cleanly', () => {
     expect(computeLiquidLevelRatio(0, 2000, 1000)).toBe(0.08);
     expect(computeLiquidLevelRatio(1000, 2000, 1000)).toBe(0.85);
-    expect(computePourStreamWidth(0)).toBe(3);
-    expect(computePourStreamWidth(1)).toBe(14);
+
+    const calm = computeTaperedStreamWidths(0, 1);
+    expect(calm.spoutWidth).toBe(10);
+    expect(calm.neckWidth).toBe(6);
+    expect(calm.spoutWidth).toBeGreaterThan(calm.neckWidth);
+
+    const fast = computeTaperedStreamWidths(1, 1);
+    expect(fast.spoutWidth).toBe(14);
+    expect(fast.neckWidth).toBe(8);
   });
 
-  it('renders CoffeePour canvas layer and simplified flat mode for Reader/Rooms', () => {
+  it('renders CoffeePour with tilted ceramic pot source and simplified flat mode', () => {
     const { rerender } = render(<CoffeePour />);
     expect(screen.getByTestId('coffee-pour-layer')).toBeInTheDocument();
+    expect(screen.getByTestId('coffee-pot-source')).toBeInTheDocument();
 
     rerender(<CoffeePour simplified />);
     expect(screen.queryByTestId('coffee-pour-layer')).not.toBeInTheDocument();
