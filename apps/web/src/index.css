@@ -2,11 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Priestacy Signature";
+  src: url("/fonts/priestacy-signature.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-serif: "Lora", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-cursive: "Great Vibes", "Snell Roundhand", cursive;
+    --font-script: "Priestacy Signature", "Mrs Saint Delafield", "Snell Roundhand", cursive;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* Core Coffee-House Palette (Light) */
@@ -333,13 +342,33 @@
   will-change: transform;
 }
 
+.hero-tagline {
+  font-family: var(--font-script) !important;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+.footer-quote {
+  font-family: var(--font-script) !important;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
 .lamplit-handwrite {
-  animation: lamplit-handwrite-reveal 3.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: lamplit-handwrite-reveal 3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   will-change: clip-path, opacity, filter;
 }
 
 .lamplit-pen-nib {
-  animation: lamplit-pen-nib-travel 3.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: lamplit-pen-nib-travel 3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   will-change: left, opacity;
 }
 

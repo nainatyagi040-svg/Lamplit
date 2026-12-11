@@ -45,7 +45,7 @@ export function FooterQuote() {
       <div className="relative inline-block">
         <p
           className={cn(
-            'font-cursive font-normal text-[22px] md:text-[28px] leading-[1.3] tracking-[0.4px] text-cream',
+            'footer-quote text-[24px] md:text-[32px] text-cream',
             revealed ? 'lamplit-handwrite-footer-active' : 'lamplit-handwrite-footer'
           )}
         >

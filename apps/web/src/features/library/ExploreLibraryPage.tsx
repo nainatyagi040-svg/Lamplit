@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Check, ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { BookmarkPlus, Check, ExternalLink, Info, RefreshCw, Search } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,10 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { getDataClient } from '@/lib/data';
 import {
   buildStoreSearchLinks,
+  enrichBookMetadata,
   formatBookPrice,
+  getCachedBookEnrichment,
+  isTrulyFreeBook,
   readSuggestedCache,
   resolveSuggestedBook,
   searchBooksLive,
@@ -43,12 +46,13 @@ function filterAndSortBooks(
   sort: SortOption
 ): LiveBookResult[] {
   const filtered = books.filter((b) => {
+    const trulyFree = isTrulyFreeBook(b);
     if (filter === 'free') {
-      return b.availability === 'free' || b.availability === 'borrow';
+      return trulyFree;
     }
     if (filter === 'under_300') {
       return (
-        b.availability === 'free' ||
+        trulyFree ||
         b.availability === 'borrow' ||
         (typeof b.priceAmount === 'number' &&
           (b.priceCurrency === 'INR' || !b.priceCurrency) &&
@@ -57,7 +61,7 @@ function filterAndSortBooks(
     }
     if (filter === 'under_500') {
       return (
-        b.availability === 'free' ||
+        trulyFree ||
         b.availability === 'borrow' ||
         (typeof b.priceAmount === 'number' &&
           (b.priceCurrency === 'INR' || !b.priceCurrency) &&
@@ -68,7 +72,7 @@ function filterAndSortBooks(
   });
 
   const rank = (b: LiveBookResult) =>
-    b.availability === 'free' ? 0 : b.availability === 'borrow' ? 1 : b.availability === 'paid' ? 2 : 3;
+    isTrulyFreeBook(b) ? 0 : b.availability === 'borrow' ? 1 : b.availability === 'paid' ? 2 : 3;
 
   return [...filtered].sort((a, b) => {
     if (sort === 'free_first') {
@@ -77,11 +81,11 @@ function filterAndSortBooks(
       return (a.priceAmount ?? Number.MAX_SAFE_INTEGER) - (b.priceAmount ?? Number.MAX_SAFE_INTEGER);
     }
     const pa =
-      a.availability === 'free' || a.availability === 'borrow'
+      isTrulyFreeBook(a) || a.availability === 'borrow'
         ? 0
         : a.priceAmount ?? Number.MAX_SAFE_INTEGER;
     const pb =
-      b.availability === 'free' || b.availability === 'borrow'
+      isTrulyFreeBook(b) || b.availability === 'borrow'
         ? 0
         : b.priceAmount ?? Number.MAX_SAFE_INTEGER;
     return pa - pb;
@@ -115,7 +119,7 @@ function SkeletonBookCard() {
 }
 
 function AvailabilityBadge({ book }: { book: LiveBookResult }) {
-  if (book.availability === 'free') {
+  if (isTrulyFreeBook(book)) {
     return (
       <Badge variant="success" className="text-[11px]">
         Free{book.freeSourceName ? ` · ${book.freeSourceName}` : ''}
@@ -137,10 +141,190 @@ function AvailabilityBadge({ book }: { book: LiveBookResult }) {
       </Badge>
     );
   }
+  if (book.previewLink) {
+    return (
+      <Badge variant="outline" className="text-[11px]">
+        Preview
+      </Badge>
+    );
+  }
+  return null;
+}
+
+function getPrimaryAction(book: LiveBookResult): { label: string; url?: string } {
+  if (isTrulyFreeBook(book) && book.readLink) {
+    return { label: 'Read free', url: book.readLink };
+  }
+  if (book.availability === 'borrow') {
+    const borrowUrl = book.readLink ?? book.previewLink;
+    if (borrowUrl) return { label: 'Borrow free', url: borrowUrl };
+  }
+  if (book.previewLink) {
+    return { label: 'Preview', url: book.previewLink };
+  }
+  return { label: 'Where to buy' };
+}
+
+function applyCachedEnrichment(book: LiveBookResult, patch?: { coverUrl?: string | null; description?: string | null }): LiveBookResult {
+  const cached = getCachedBookEnrichment(book);
+  const extraCover = patch?.coverUrl ?? cached?.coverUrl ?? null;
+  const extraDesc = patch?.description ?? cached?.description ?? null;
+
+  const coverCandidates = [...(book.coverCandidates ?? [])];
+  if (extraCover && !coverCandidates.includes(extraCover)) {
+    // Prefer resolved Google cover first when book lacked a primary cover
+    if (!book.googleThumbnailUrl) {
+      coverCandidates.unshift(extraCover);
+    } else {
+      coverCandidates.push(extraCover);
+    }
+  }
+
+  return {
+    ...book,
+    coverUrl: coverCandidates[0] ?? book.coverUrl ?? null,
+    coverCandidates,
+    description: book.description || extraDesc || '',
+  };
+}
+
+interface LibraryBookCardProps {
+  book: LiveBookResult;
+  onSelect: (book: LiveBookResult) => void;
+}
+
+function LibraryBookCard({ book, onSelect }: LibraryBookCardProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [enrichment, setEnrichment] = useState<{ coverUrl?: string | null; description?: string | null }>(() => {
+    const cached = getCachedBookEnrichment(book);
+    return cached ? { coverUrl: cached.coverUrl, description: cached.description } : {};
+  });
+  const enrichmentStartedRef = useRef(false);
+
+  const effectiveBook = useMemo(
+    () => applyCachedEnrichment(book, enrichment),
+    [book, enrichment]
+  );
+
+  const triggerEnrichment = useCallback(
+    (forceCoverLookup = false, signal?: AbortSignal) => {
+      if (!forceCoverLookup && enrichmentStartedRef.current) return;
+      enrichmentStartedRef.current = true;
+      void enrichBookMetadata(book, { forceCoverLookup, signal }).then((res) => {
+        if (signal?.aborted) return;
+        if (res.coverUrl || res.description) {
+          setEnrichment((prev) => ({
+            coverUrl: res.coverUrl ?? prev.coverUrl,
+            description: res.description ?? prev.description,
+          }));
+        }
+      });
+    },
+    [book]
+  );
+
+  // Lazily resolve missing cover (when Open Library had none) and missing descriptions once visible
+  useEffect(() => {
+    const needsCover = !effectiveBook.coverUrl;
+    const needsDesc = !effectiveBook.description.trim();
+    if (!needsCover && !needsDesc) return;
+
+    const controller = new AbortController();
+    const el = cardRef.current;
+
+    if (typeof IntersectionObserver === 'undefined' || !el) {
+      triggerEnrichment(false, controller.signal);
+      return () => controller.abort();
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect();
+          triggerEnrichment(false, controller.signal);
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [effectiveBook.coverUrl, effectiveBook.description, triggerEnrichment]);
+
+  const primary = getPrimaryAction(effectiveBook);
+  const fallbackMetaLine = `by ${effectiveBook.authors.join(', ')}${
+    effectiveBook.publishYear ? ` · First published ${effectiveBook.publishYear}` : ''
+  }`;
+
   return (
-    <Badge variant="outline" className="text-[11px]">
-      Preview / Check price
-    </Badge>
+    <Card ref={cardRef} className="flex flex-col">
+      <CardHeader className="pb-3">
+        <div className="flex gap-4">
+          <BookCover
+            title={effectiveBook.title}
+            author={effectiveBook.authors[0] ?? 'Unknown'}
+            coverUrl={effectiveBook.coverUrl}
+            isbn={effectiveBook.isbn}
+            isbns={effectiveBook.isbns}
+            coverCandidates={effectiveBook.coverCandidates}
+            onNeedLazyCover={() => triggerEnrichment(true)}
+            className="w-20 shrink-0"
+          />
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="text-base leading-snug line-clamp-2">
+              {effectiveBook.title}
+            </CardTitle>
+            <CardDescription className="line-clamp-1">
+              {effectiveBook.authors.join(', ')}
+            </CardDescription>
+            <div className="flex flex-wrap gap-1 pt-1">
+              <AvailabilityBadge book={effectiveBook} />
+              {effectiveBook.category && (
+                <Badge variant="secondary" className="text-[11px]">
+                  {effectiveBook.category}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1">
+        <p className="text-sm text-muted-foreground line-clamp-3">
+          {effectiveBook.description.trim() || fallbackMetaLine}
+        </p>
+      </CardContent>
+      <CardFooter className="flex justify-between gap-2 pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={() => onSelect(effectiveBook)}
+        >
+          Details
+        </Button>
+        {primary.url ? (
+          <Button asChild size="sm" className="flex-1">
+            <a href={primary.url} target="_blank" rel="noopener noreferrer">
+              <span>{primary.label}</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            className="flex-1"
+            onClick={() => onSelect(effectiveBook)}
+          >
+            {primary.label}
+          </Button>
+        )}
+      </CardFooter>
+    </Card>
   );
 }
 
@@ -254,6 +438,19 @@ export function ExploreLibraryPage() {
     };
   }, [debouncedQuery, retryCounter, runSearch]);
 
+  // Enrich selected modal book if missing cover or description
+  useEffect(() => {
+    if (!selectedBook) return;
+    if (selectedBook.coverUrl && selectedBook.description.trim()) return;
+    const controller = new AbortController();
+    void enrichBookMetadata(selectedBook, { signal: controller.signal }).then((res) => {
+      if (controller.signal.aborted) return;
+      if (!res.coverUrl && !res.description) return;
+      setSelectedBook((prev) => (prev ? applyCachedEnrichment(prev, res) : null));
+    });
+    return () => controller.abort();
+  }, [selectedBook]);
+
   const addToShelfMutation = useMutation({
     mutationFn: (book: LiveBookResult) => {
       const bestSource =
@@ -290,80 +487,6 @@ export function ExploreLibraryPage() {
     () => filterAndSortBooks(suggestedBooks, filter, sort),
     [suggestedBooks, filter, sort]
   );
-
-  const renderBookCard = (book: LiveBookResult) => {
-    const primaryUrl = book.readLink ?? book.previewLink;
-    const primaryLabel = book.readLink
-      ? 'Read free'
-      : book.previewLink
-        ? 'Preview'
-        : 'Where to buy';
-
-    return (
-      <Card key={book.id} className="flex flex-col">
-        <CardHeader className="pb-3">
-          <div className="flex gap-4">
-            <BookCover
-              title={book.title}
-              author={book.authors[0] ?? 'Unknown'}
-              coverUrl={book.coverUrl}
-              isbn={book.isbn}
-              className="w-20 shrink-0"
-            />
-            <div className="min-w-0 space-y-1">
-              <CardTitle className="text-base leading-snug line-clamp-2">
-                {book.title}
-              </CardTitle>
-              <CardDescription className="line-clamp-1">
-                {book.authors.join(', ')}
-              </CardDescription>
-              <div className="flex flex-wrap gap-1 pt-1">
-                <AvailabilityBadge book={book} />
-                {book.category && (
-                  <Badge variant="secondary" className="text-[11px]">
-                    {book.category}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1">
-          <p className="text-sm text-muted-foreground line-clamp-3">
-            {book.description || 'Open Details to inspect available reading and store options.'}
-          </p>
-        </CardContent>
-        <CardFooter className="flex justify-between gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            onClick={() => setSelectedBook(book)}
-          >
-            Details
-          </Button>
-          {primaryUrl ? (
-            <Button asChild size="sm" className="flex-1">
-              <a href={primaryUrl} target="_blank" rel="noopener noreferrer">
-                <span>{primaryLabel}</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              className="flex-1"
-              onClick={() => setSelectedBook(book)}
-            >
-              {primaryLabel}
-            </Button>
-          )}
-        </CardFooter>
-      </Card>
-    );
-  };
 
   const isSearching = Boolean(debouncedQuery);
 
@@ -467,7 +590,13 @@ export function ExploreLibraryPage() {
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleSearchResults.map(renderBookCard)}
+            {visibleSearchResults.map((book, idx) => (
+              <LibraryBookCard
+                key={`${book.id}-${idx}`}
+                book={book}
+                onSelect={setSelectedBook}
+              />
+            ))}
           </div>
         )
       ) : loadingSuggested ? (
@@ -485,7 +614,13 @@ export function ExploreLibraryPage() {
               <div key={category} className="space-y-3">
                 <h3 className="text-lg font-semibold">{category}</h3>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {group.map(renderBookCard)}
+                  {group.map((book, idx) => (
+                    <LibraryBookCard
+                      key={`${category}-${book.id}-${idx}`}
+                      book={book}
+                      onSelect={setSelectedBook}
+                    />
+                  ))}
                 </div>
               </div>
             );
@@ -497,39 +632,57 @@ export function ExploreLibraryPage() {
       <Dialog open={Boolean(selectedBook)} onOpenChange={(open) => !open && setSelectedBook(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {selectedBook && (() => {
+            const modalBook = applyCachedEnrichment(selectedBook);
             const { amazonUrl, flipkartUrl } = buildStoreSearchLinks(
-              selectedBook.title,
-              selectedBook.authors[0] ?? ''
+              modalBook.title,
+              modalBook.authors[0] ?? ''
             );
-            const isSaved = Boolean(savedIds[selectedBook.id]);
+            const isSaved = Boolean(savedIds[modalBook.id]);
+            const hasBorrowSource =
+              modalBook.availability === 'borrow' ||
+              modalBook.sources.some((s) => s.availability === 'borrow');
+
             return (
               <>
                 <DialogHeader>
-                  <DialogTitle>{selectedBook.title}</DialogTitle>
+                  <DialogTitle>{modalBook.title}</DialogTitle>
                   <DialogDescription>
-                    by {selectedBook.authors.join(', ')}
-                    {selectedBook.publishYear ? ` · ${selectedBook.publishYear}` : ''}
-                    {selectedBook.isbn ? ` · ISBN ${selectedBook.isbn}` : ''}
+                    by {modalBook.authors.join(', ')}
+                    {modalBook.publishYear ? ` · ${modalBook.publishYear}` : ''}
+                    {modalBook.isbn ? ` · ISBN ${modalBook.isbn}` : ''}
                   </DialogDescription>
                 </DialogHeader>
 
                 <div className="flex flex-col sm:flex-row gap-5 pt-2">
                   <BookCover
-                    title={selectedBook.title}
-                    author={selectedBook.authors[0] ?? 'Unknown'}
-                    coverUrl={selectedBook.coverUrl}
-                    isbn={selectedBook.isbn}
+                    title={modalBook.title}
+                    author={modalBook.authors[0] ?? 'Unknown'}
+                    coverUrl={modalBook.coverUrl}
+                    isbn={modalBook.isbn}
+                    isbns={modalBook.isbns}
+                    coverCandidates={modalBook.coverCandidates}
                     className="w-32 shrink-0"
                   />
                   <div className="space-y-3 flex-1">
                     <div className="flex flex-wrap gap-2">
-                      <AvailabilityBadge book={selectedBook} />
-                      <Badge variant="secondary">{selectedBook.category}</Badge>
+                      <AvailabilityBadge book={modalBook} />
+                      <Badge variant="secondary">{modalBook.category}</Badge>
                     </div>
                     <p className="text-sm leading-relaxed text-foreground">
-                      {selectedBook.description ||
-                        'No extended synopsis was returned by the source APIs for this edition.'}
+                      {modalBook.description.trim() ||
+                        `by ${modalBook.authors.join(', ')}${
+                          modalBook.publishYear ? ` · First published ${modalBook.publishYear}` : ''
+                        }`}
                     </p>
+
+                    {hasBorrowSource && (
+                      <div className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50/90 px-3 py-2 text-xs text-sky-950 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-100">
+                        <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          Borrowing this title requires a free Open Library account. It is not a permanent free download.
+                        </span>
+                      </div>
+                    )}
 
                     {profile && (
                       <Button
@@ -537,7 +690,7 @@ export function ExploreLibraryPage() {
                         size="sm"
                         variant={isSaved ? 'secondary' : 'default'}
                         disabled={addToShelfMutation.isPending}
-                        onClick={() => addToShelfMutation.mutate(selectedBook)}
+                        onClick={() => addToShelfMutation.mutate(modalBook)}
                       >
                         {isSaved ? (
                           <>
@@ -558,13 +711,13 @@ export function ExploreLibraryPage() {
                 {/* All Merged Sources */}
                 <div className="space-y-2 border-t pt-4">
                   <h4 className="text-sm font-semibold">Available Reading Sources</h4>
-                  {selectedBook.sources.length === 0 ? (
+                  {modalBook.sources.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
                       No direct online reading links returned for this query.
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {selectedBook.sources.map((src, idx) => {
+                      {modalBook.sources.map((src, idx) => {
                         const targetUrl = src.readLink ?? src.previewLink ?? src.buyLink;
                         return (
                           <li
@@ -585,11 +738,13 @@ export function ExploreLibraryPage() {
                                 className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                               >
                                 <span>
-                                  {src.availability === 'free' || src.availability === 'borrow'
-                                    ? 'Open'
-                                    : src.buyLink
-                                      ? 'Buy'
-                                      : 'Preview'}
+                                  {src.availability === 'free'
+                                    ? 'Read free'
+                                    : src.availability === 'borrow'
+                                      ? 'Borrow free'
+                                      : src.buyLink
+                                        ? 'Buy'
+                                        : 'Preview'}
                                 </span>
                                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
                               </a>
@@ -605,10 +760,10 @@ export function ExploreLibraryPage() {
                 <div className="space-y-2 border-t pt-4">
                   <h4 className="text-sm font-semibold">Where to Buy</h4>
                   <div className="flex flex-wrap gap-2">
-                    {selectedBook.buyLink && (
+                    {modalBook.buyLink && (
                       <Button asChild size="sm" variant="outline">
                         <a
-                          href={selectedBook.buyLink}
+                          href={modalBook.buyLink}
                           target="_blank"
                           rel="noopener noreferrer"
                         >

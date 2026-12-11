@@ -70,13 +70,28 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
       <BookCover
         title="Pride and Prejudice"
         author="Jane Austen"
-        coverUrl="https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg"
+        coverCandidates={[
+          'https://books.google.com/cover1.jpg',
+          'https://covers.openlibrary.org/b/id/99-L.jpg?default=false',
+        ]}
+        coverUrl="https://books.google.com/cover1.jpg"
       />
     );
 
-    const img = screen.getByAltText('Cover of Pride and Prejudice');
+    const img = screen.getByAltText('Cover of Pride and Prejudice') as HTMLImageElement;
     expect(img).toHaveAttribute('loading', 'lazy');
-    fireEvent.error(img);
+    expect(img.src).toContain('cover1.jpg');
+
+    // First candidate reports < 60px placeholder -> advances to Open Library fallback
+    Object.defineProperty(img, 'naturalWidth', { value: 30, configurable: true });
+    Object.defineProperty(img, 'naturalHeight', { value: 30, configurable: true });
+    fireEvent.load(img);
+
+    const nextImg = screen.getByAltText('Cover of Pride and Prejudice') as HTMLImageElement;
+    expect(nextImg.src).toContain('covers.openlibrary.org/b/id/99-L.jpg');
+
+    // Second candidate errors -> falls back to generated LAMPLIT cover
+    fireEvent.error(nextImg);
     expect(screen.queryByAltText('Cover of Pride and Prejudice')).not.toBeInTheDocument();
     expect(screen.getByText('Pride and Prejudice')).toBeInTheDocument();
   });

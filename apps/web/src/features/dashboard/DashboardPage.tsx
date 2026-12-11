@@ -50,12 +50,12 @@ export function DashboardPage() {
           className="pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] sm:h-[460px] sm:w-[460px] rounded-full lamplit-lamp-glow"
         />
 
-        <div className="relative z-10 space-y-4">
-          <h1 className="font-serif font-bold tracking-tight leading-none text-[clamp(64px,11vw,140px)]">
+        <div className="relative z-10 flex flex-col items-center text-center">
+          <h1 className="font-serif font-bold tracking-tight leading-none text-[clamp(40px,5.5vw,80px)]">
             Lamplit
           </h1>
-          <div className="relative inline-block">
-            <p className="font-cursive font-normal text-[clamp(34px,4.5vw,60px)] tracking-[0.5px] leading-[1.2] text-mocha dark:text-[#f3e9dc] lamplit-handwrite">
+          <div className="relative inline-block mt-[6px]">
+            <p className="hero-tagline text-[clamp(34px,4vw,60px)] text-mocha dark:text-[#f3e9dc] lamplit-handwrite">
               A cup of coffee, a page at a time.
             </p>
             <span

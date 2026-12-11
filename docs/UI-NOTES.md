@@ -17,13 +17,14 @@ Lamplit pairs a warm cream/espresso light theme with a calm warm-charcoal dark m
 - `--foreground`: `#f3e9dc`, `--muted-foreground`: `#bfae9b`
 - `--primary`: muted amber `#c9955a` with `#1c1917` text
 
-### Typography & Calligraphy (`@fontsource/great-vibes`)
+### Typography & Calligraphy (`Priestacy Signature` / `@fontsource/mrs-saint-delafield`)
 - Headings: **`--font-serif`** (`Lora`)
 - Body/UI: **`--font-sans`** (`Inter`)
-- Calligraphy: **`"Great Vibes", "Snell Roundhand", cursive`** (weight `400`, `letter-spacing: 0.5px`, bundled via `@fontsource/great-vibes` in `apps/web/src/main.tsx`)
-  - **Hero tagline** (`"A cup of coffee, a page at a time."`, `clamp(34px, 4.5vw, 60px)`): `3.2s` pen-writing left-to-right `clip-path` reveal + blur-to-crisp transition + traveling glowing pen-nib dot (instant under `prefers-reduced-motion`).
-  - **Footer quote** (`apps/web/src/data/quotes.js` + `FooterQuote.tsx`): selects 1 non-repeating quote per load via `localStorage`, triggers on `IntersectionObserver` (`threshold: 0.6`, once) with a `4.5s` pen reveal, `0.4s`-delayed uppercase Inter attribution, and faint warm candlelight glow in dark mode.
-  - **Section micro-lines**: Explore Library (`"Brew a cup, find your next chapter."`) and Reading Rooms (`"Grab your coffee, find your quiet corner."`).
+- Signature Script: **`--font-script`** (`"Priestacy Signature", "Mrs Saint Delafield", "Snell Roundhand", cursive`, weight `400`) via top-level `@font-face` (`/fonts/priestacy-signature.ttf`) with `@fontsource/mrs-saint-delafield` imported in `apps/web/src/main.tsx` as fallback.
+  - **Hero title** (`"Lamplit"`): `clamp(40px, 5.5vw, 80px)`, centered above `.hero-tagline` with `6px` spacing.
+  - **Hero tagline** (`.hero-tagline`, `"A cup of coffee, a page at a time."`, `clamp(34px, 4vw, 60px)`): `3s` pen-writing left-to-right `clip-path` reveal + blur fade + traveling glowing pen-nib dot (instant under `prefers-reduced-motion`).
+  - **Footer quote** (`.footer-quote`, `24px` mobile / `32px` desktop minimum): uses `apps/web/src/data/quotes.js` with non-repeating `localStorage` selection, `IntersectionObserver` (`threshold: 0.6`, once), `4.5s` pen reveal, `0.4s`-delayed uppercase Inter attribution, and faint warm candlelight glow in dark mode.
+  - **Section micro-lines** (`--font-cursive`, `@fontsource/great-vibes`): Explore Library (`"Brew a cup, find your next chapter."`) and Reading Rooms (`"Grab your coffee, find your quiet corner."`).
 
 ---
 

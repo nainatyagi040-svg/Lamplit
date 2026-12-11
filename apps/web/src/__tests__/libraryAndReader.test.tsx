@@ -6,7 +6,9 @@ import { MockDataAdapter } from '@/lib/data/mockAdapter';
 import { DEMO_ALICE_ID, DEMO_BOB_ID } from '@/lib/data/seedData';
 import {
   formatBookPrice,
+  isTrulyFreeBook,
   mergeBookResults,
+  normalizeGoogleThumbnail,
   searchBooksLive,
 } from '@/lib/librarySearch';
 
@@ -48,19 +50,79 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
         authors: ['Jane Austen'],
         description: '',
         category: 'Open Library',
-        coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+        coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg?default=false',
         isbn: '978-0-14-143951-8',
         availability: 'free',
         freeSourceName: 'Open Library',
         readLink: 'https://openlibrary.org/works/OL1W',
-        sources: [{ provider: 'Open Library', availability: 'free', label: 'Free' }],
+        sources: [
+          {
+            provider: 'Open Library',
+            availability: 'free',
+            label: 'Free',
+            ebookAccess: 'public',
+          },
+        ],
       },
     ]);
 
     expect(merged).toHaveLength(1);
     expect(merged[0].availability).toBe('free');
+    expect(isTrulyFreeBook(merged[0])).toBe(true);
     expect(merged[0].sources).toHaveLength(2);
     expect(formatBookPrice(399, 'INR')).toContain('399');
+
+    // Google Books thumbnail normalization strips &edge=curl, forces https & zoom=1
+    expect(
+      normalizeGoogleThumbnail(
+        'http://books.google.com/books/content?id=123&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api'
+      )
+    ).toBe('https://books.google.com/books/content?id=123&printsec=frontcover&img=1&zoom=1&source=gbs_api');
+
+    // Audit: "The Silent Patient" with no_ebook / borrowable / NOT_FOR_SALE is NEVER labelled free
+    const silentMerged = mergeBookResults([
+      {
+        id: 'ol:/works/OL2000W',
+        title: 'The Silent Patient',
+        authors: ['Alex Michaelides'],
+        description: '',
+        category: 'Open Library',
+        coverUrl: null,
+        isbn: '9781250301697',
+        availability: 'borrow',
+        readLink: 'https://openlibrary.org/works/OL2000W',
+        sources: [
+          {
+            provider: 'Open Library',
+            availability: 'borrow',
+            label: 'Borrow free (Open Library account)',
+            ebookAccess: 'borrowable',
+          },
+        ],
+      },
+      {
+        id: 'gb:silent',
+        title: 'The Silent Patient',
+        authors: ['Alex Michaelides'],
+        description: 'Psychological thriller.',
+        category: 'Fiction',
+        coverUrl: null,
+        isbn: '9781250301697',
+        availability: 'preview',
+        previewLink: 'https://books.google.co.in/books?id=silent',
+        sources: [
+          {
+            provider: 'Google Books',
+            availability: 'preview',
+            label: 'Preview',
+            googleSaleability: 'NOT_FOR_SALE',
+          },
+        ],
+      },
+    ]);
+    expect(silentMerged).toHaveLength(1);
+    expect(silentMerged[0].availability).toBe('borrow');
+    expect(isTrulyFreeBook(silentMerged[0])).toBe(false);
 
     const { results, allFailed } = await searchBooksLive('The Art of War');
     expect(allFailed).toBe(false);
