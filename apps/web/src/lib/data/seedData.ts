@@ -146,7 +146,9 @@ export function createInitialSeedState(): MockDbState {
     },
   ];
 
-  const books: Book[] = [
+  const samples: Array<Omit<Book, 'contentText' | 'chapters'> & {
+    chapters: Array<Omit<Book['chapters'][number], 'index'>>;
+  }> = import.meta.env.DEV ? [
     {
       id: '22222222-2222-2222-2222-222222222203',
       title: 'Meditations',
@@ -156,16 +158,13 @@ export function createInitialSeedState(): MockDbState {
       categoryId: categories[1].id,
       categoryName: categories[1].name,
       coverUrl: 'https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg',
-      contentText: 'Stoic study edition of Meditations for daily reflective reading.',
       chapters: [
         {
-          index: 0,
           title: 'Book I — Debts of Gratitude',
           content:
             'Marcus begins not with abstract theory, but by listing the virtues he observed in family members, teachers, and mentors: patience, modesty, diligence, and steadiness of temper.\n\nReflection Prompt: Which habits of focus have you inherited or practiced from mentors in your own studies?',
         },
         {
-          index: 1,
           title: 'Book II — Governing Attention',
           content:
             'Written while on campaign, Book II reminds the reader to distinguish between external events we cannot command and the deliberate clarity of our own judgment.\n\nConsistency grows when each morning begins with deliberate intention rather than reactive distraction.',
@@ -186,16 +185,13 @@ export function createInitialSeedState(): MockDbState {
       categoryId: categories[2].id,
       categoryName: categories[2].name,
       coverUrl: 'https://www.gutenberg.org/cache/epub/132/pg132.cover.medium.jpg',
-      contentText: 'Public-domain translation digest organized for strategy & history seminars.',
       chapters: [
         {
-          index: 0,
           title: 'Chapter I — Laying Plans',
           content:
             'Strategic success begins with careful assessment before action. Sun Tzu frames planning around five interrelated factors: moral alignment, timing, terrain, leadership, and discipline.\n\nStudy Application: Competitive exam candidates often map these factors onto long-horizon syllabus planning.',
         },
         {
-          index: 1,
           title: 'Chapter II — Managing Resources',
           content:
             'Prolonged effort without clear logistics depletes morale and energy. Sustainable preparation favors steady, well-paced execution over frantic sprints.',
@@ -216,16 +212,13 @@ export function createInitialSeedState(): MockDbState {
       categoryId: categories[0].id,
       categoryName: categories[0].name,
       coverUrl: 'https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg',
-      contentText: 'Public-domain reader edition of Alice in Wonderland.',
       chapters: [
         {
-          index: 0,
           title: 'Chapter I — Down the Rabbit-Hole',
           content:
             'Sitting drowsily beside her sister on a warm afternoon, Alice spots a hurried White Rabbit checking a pocket watch and follows it down a mysterious rabbit-hole.\n\nFalling slowly past cupboards and maps, she enters a strange hall of locked doors and shifting proportions.',
         },
         {
-          index: 1,
           title: 'Chapter II — The Pool of Tears',
           content:
             'Growing and shrinking in quick succession, Alice navigates the absurd logic of Wonderland creatures and learns to question rigid rules with curiosity.',
@@ -246,16 +239,13 @@ export function createInitialSeedState(): MockDbState {
       categoryId: categories[4].id,
       categoryName: categories[4].name,
       coverUrl: null,
-      contentText: 'CC BY 4.0 open student resource guide.',
       chapters: [
         {
-          index: 0,
           title: 'Section 1 — The SQ3R Framework',
           content:
             'Survey: Spend three minutes scanning headings, learning objectives, and chapter summaries before reading word-for-word.\n\nQuestion: Turn each major heading into a concrete question you expect the text to answer.\n\nRead: Work inside a focused 25-to-50-minute block with notifications off.\n\nRecite & Review: Summarize key concepts in your own words using Lamplit reading notes.',
         },
         {
-          index: 1,
           title: 'Section 2 — Reading Silent Together',
           content:
             'Studying beside peers in a Silent Together room builds gentle accountability without chat distraction. Set a shared timer, choose your preferred presence privacy level, and log completed blocks toward your weekly reading goal.',
@@ -267,16 +257,22 @@ export function createInitialSeedState(): MockDbState {
       isStudentResource: true,
       createdAt: now,
     },
-  ];
+  ] : [];
+  const books: Book[] = samples.map(({ chapters, ...book }) => ({
+    ...book,
+    contentText: chapters.map(({ content }) => content).join('\n\n'),
+    chapters: chapters.map((chapter, index) => ({ ...chapter, index })),
+  }));
+  const [meditations, , , studyGuide] = books;
 
   const userBooks: UserBook[] = [];
 
-  const reviews: Review[] = [
+  const reviews: Review[] = meditations && studyGuide ? [
     {
       id: '44444444-4444-4444-4444-444444444401',
       userId: DEMO_ALICE_ID,
       authorName: 'Alice Chen',
-      bookId: books[0].id,
+      bookId: meditations.id,
       rating: 5,
       comment: 'Ideal for quiet morning reading blocks before classes.',
       createdAt: now,
@@ -285,12 +281,12 @@ export function createInitialSeedState(): MockDbState {
       id: '44444444-4444-4444-4444-444444444402',
       userId: DEMO_BOB_ID,
       authorName: 'Bob Patel',
-      bookId: books[3].id,
+      bookId: studyGuide.id,
       rating: 5,
       comment: 'The SQ3R checklist helped me organize my exam prep chapters.',
       createdAt: now,
     },
-  ];
+  ] : [];
 
   const rooms: ReadingRoom[] = [
     {
@@ -299,8 +295,8 @@ export function createInitialSeedState(): MockDbState {
       description: '25-minute silent reading sprints for literature & philosophy students.',
       hostId: DEMO_ALICE_ID,
       hostName: 'Alice Chen',
-      bookId: books[0].id,
-      bookTitle: books[0].title,
+      bookId: meditations?.id ?? null,
+      bookTitle: meditations?.title ?? null,
       visibility: 'public',
       roomCode: 'COZY25',
       theme: 'cozy_library',
@@ -321,8 +317,8 @@ export function createInitialSeedState(): MockDbState {
       description: '50-minute deep work sessions with discussion breaks.',
       hostId: DEMO_BOB_ID,
       hostName: 'Bob Patel',
-      bookId: books[3].id,
-      bookTitle: books[3].title,
+      bookId: studyGuide?.id ?? null,
+      bookTitle: studyGuide?.title ?? null,
       visibility: 'public',
       roomCode: 'EXAM50',
       theme: 'modern_study',
@@ -365,8 +361,8 @@ export function createInitialSeedState(): MockDbState {
       id: '77777777-7777-7777-7777-777777777701',
       roomId: rooms[1].id,
       clubId: null,
-      bookId: books[3].id,
-      chapterIndex: 0,
+      bookId: studyGuide?.id ?? null,
+      chapterIndex: studyGuide ? 0 : null,
       userId: DEMO_BOB_ID,
       authorName: 'Bob Patel',
       content: 'Welcome everyone! Let us know what chapter you are tackling in this 50-minute sprint.',
@@ -380,8 +376,8 @@ export function createInitialSeedState(): MockDbState {
       userId: DEMO_ALICE_ID,
       roomId: rooms[0].id,
       roomName: rooms[0].name,
-      bookId: books[0].id,
-      bookTitle: books[0].title,
+      bookId: meditations?.id ?? null,
+      bookTitle: meditations?.title ?? null,
       durationMinutes: 25,
       mode: 'silent_room',
       completedAt: now,
@@ -417,8 +413,8 @@ export function createInitialSeedState(): MockDbState {
       id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
       name: 'Stoic Mornings Circle',
       description: 'Chapter-by-chapter discussion of Meditations before morning classes.',
-      bookId: books[0].id,
-      bookTitle: books[0].title,
+      bookId: meditations?.id ?? null,
+      bookTitle: meditations?.title ?? null,
       ownerId: DEMO_ALICE_ID,
       ownerName: 'Alice Chen',
       createdAt: now,
@@ -430,8 +426,8 @@ export function createInitialSeedState(): MockDbState {
       id: 'cccccccc-cccc-cccc-cccc-ccccccccccc1',
       userId: DEMO_ALICE_ID,
       authorName: 'Alice Chen',
-      bookId: books[0].id,
-      bookTitle: books[0].title,
+      bookId: meditations?.id ?? null,
+      bookTitle: meditations?.title ?? null,
       kind: 'quote',
       content: 'Focus on what lies within your own intention rather than external noise.',
       reactionCount: 2,
@@ -441,8 +437,8 @@ export function createInitialSeedState(): MockDbState {
       id: 'cccccccc-cccc-cccc-cccc-ccccccccccc2',
       userId: DEMO_BOB_ID,
       authorName: 'Bob Patel',
-      bookId: books[3].id,
-      bookTitle: books[3].title,
+      bookId: studyGuide?.id ?? null,
+      bookTitle: studyGuide?.title ?? null,
       kind: 'update',
       content: 'Finished two 25-minute silent reading blocks using SQ3R notes today!',
       reactionCount: 1,
@@ -456,7 +452,7 @@ export function createInitialSeedState(): MockDbState {
       userId: DEMO_ALICE_ID,
       title: 'Fall Humanities Seminar',
       term: 'Fall 2026',
-      bookIds: [books[0].id],
+      bookIds: meditations ? [meditations.id] : [],
       createdAt: now,
     },
   ];

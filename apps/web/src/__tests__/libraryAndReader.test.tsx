@@ -2,8 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
+import { bookTextStats, isReadable } from '@/lib/bookText';
 import { MockDataAdapter } from '@/lib/data/mockAdapter';
-import { DEMO_ADMIN_ID, DEMO_ALICE_ID, DEMO_BOB_ID } from '@/lib/data/seedData';
+import { createInitialSeedState, DEMO_ADMIN_ID, DEMO_ALICE_ID, DEMO_BOB_ID } from '@/lib/data/seedData';
 import {
   formatBookPrice,
   isTrulyFreeBook,
@@ -148,8 +149,16 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
   it('starts with an empty shelf and adds a full-text book from Explore', async () => {
     const client = new MockDataAdapter({ isolatedSession: true });
     const book = await importTestBook(client);
-    const [stub] = (await client.listCategories()).filter((category) => category.slug === 'philosophy');
-    expect(await client.listBooks({ categorySlug: stub.slug })).toEqual([]);
+    expect(bookTextStats(book)).toEqual({ chapterCount: 5, wordCount: 20_000, pageCount: 67 });
+    expect(isReadable({
+      ...book,
+      chapters: [{ ...book.chapters[0], content: book.contentText }],
+    })).toBe(false);
+    expect(isReadable({
+      ...book,
+      chapters: [{ ...book.chapters[0], content: book.chapters[0].content.replace('Test ', '') }, ...book.chapters.slice(1)],
+    })).toBe(false);
+    expect(await client.listBooks()).toEqual([book]);
     expect(await client.getUserBooks(DEMO_ALICE_ID)).toEqual([]);
 
     window.history.pushState({}, '', '/my-books');
@@ -166,6 +175,23 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
       } else {
         Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
       }
+    }
+  });
+
+  it('seeds short samples only in development', () => {
+    const { books } = createInitialSeedState();
+    expect(books).toHaveLength(4);
+    expect(books.every((book) => !isReadable(book))).toBe(true);
+
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    try {
+      const state = createInitialSeedState();
+      expect(state.books).toEqual([]);
+      expect(state.reviews).toEqual([]);
+      expect(state.rooms.every(({ bookId }) => bookId === null)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 
