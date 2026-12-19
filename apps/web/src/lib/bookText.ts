@@ -15,7 +15,7 @@ export function bookTextStats(book: Pick<Book, 'chapters'>) {
 }
 
 export function isReadable(book: Book): boolean {
-  if (book.externalId || book.license === 'External Source') return false;
+  if (book.externalId != null || book.license === 'External Source') return false;
   const { chapterCount, wordCount } = bookTextStats(book);
   return chapterCount >= 5 && wordCount >= 20_000;
 }

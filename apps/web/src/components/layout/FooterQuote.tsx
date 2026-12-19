@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { pickRandomQuote } from '@/data/quotes';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { getPageQuote } from '@/data/quotes';
 import { cn } from '@/lib/utils';
 
 export function FooterQuote() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const quote = useMemo(() => pickRandomQuote(), []);
-  const [revealed, setRevealed] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    if (typeof IntersectionObserver === 'undefined') return true;
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  });
+  const [quote] = useState(getPageQuote);
+  const [revealed, setRevealed] = useState(() => typeof IntersectionObserver === 'undefined');
+  const writeDuration = Math.min(12_000, Math.max(7_000, quote.text.length * 90));
 
   useEffect(() => {
     if (revealed || !containerRef.current || typeof IntersectionObserver === 'undefined') return;
@@ -30,7 +27,8 @@ export function FooterQuote() {
     <div
       ref={containerRef}
       data-testid="footer-quote"
-      className="relative max-w-[640px] py-1"
+      className="relative min-w-0 max-w-[520px] py-1"
+      style={{ '--write-duration': `${writeDuration}ms` } as CSSProperties}
     >
       {/* Faint warm candlelight glow behind text in dark mode */}
       <div
@@ -45,7 +43,7 @@ export function FooterQuote() {
       <div className="relative inline-block">
         <p
           className={cn(
-            'footer-quote text-[24px] md:text-[32px] text-cream',
+            'footer-quote break-words text-[17px] md:text-[22px] text-cream',
             revealed ? 'lamplit-handwrite-footer-active' : 'lamplit-handwrite-footer'
           )}
         >

@@ -27,70 +27,30 @@ import { SUGGESTED_BOOKS, SUGGESTED_CATEGORIES } from '@/data/suggestedBooks';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getDataClient } from '@/lib/data';
 import {
+  countBooksByPrice,
   enrichBookMetadata,
-  formatBookPrice,
+  filterAndSortBooks,
   getBookOfferUrl,
+  getBookPrice,
   getCachedBookEnrichment,
+  getInstantBookResults,
   isTrulyFreeBook,
+  MIN_LIBRARY_QUERY_LENGTH,
+  normalizeLibraryQuery,
   searchBooksLive,
   type LiveBookResult,
+  type LiveBookSearchUpdate,
+  type PriceFilter,
+  type SortOption,
 } from '@/lib/librarySearch';
 import { BookCover } from './BookCover';
 
-type PriceFilter = 'all' | 'free' | 'under_300' | 'under_500';
-type SortOption = 'free_first' | 'price_asc';
-
-function filterAndSortBooks(
-  books: LiveBookResult[],
-  filter: PriceFilter,
-  sort: SortOption
-): LiveBookResult[] {
-  const filtered = books.filter((b) => {
-    const trulyFree = isTrulyFreeBook(b);
-    if (filter === 'free') {
-      return trulyFree;
-    }
-    if (filter === 'under_300') {
-      return (
-        trulyFree ||
-        b.availability === 'borrow' ||
-        (typeof b.priceAmount === 'number' &&
-          (b.priceCurrency === 'INR' || !b.priceCurrency) &&
-          b.priceAmount <= 300)
-      );
-    }
-    if (filter === 'under_500') {
-      return (
-        trulyFree ||
-        b.availability === 'borrow' ||
-        (typeof b.priceAmount === 'number' &&
-          (b.priceCurrency === 'INR' || !b.priceCurrency) &&
-          b.priceAmount <= 500)
-      );
-    }
-    return true;
-  });
-
-  const rank = (b: LiveBookResult) =>
-    isTrulyFreeBook(b) ? 0 : b.availability === 'borrow' ? 1 : b.availability === 'paid' ? 2 : 3;
-
-  return [...filtered].sort((a, b) => {
-    if (sort === 'free_first') {
-      const diff = rank(a) - rank(b);
-      if (diff !== 0) return diff;
-      return (a.priceAmount ?? Number.MAX_SAFE_INTEGER) - (b.priceAmount ?? Number.MAX_SAFE_INTEGER);
-    }
-    const pa =
-      isTrulyFreeBook(a) || a.availability === 'borrow'
-        ? 0
-        : a.priceAmount ?? Number.MAX_SAFE_INTEGER;
-    const pb =
-      isTrulyFreeBook(b) || b.availability === 'borrow'
-        ? 0
-        : b.priceAmount ?? Number.MAX_SAFE_INTEGER;
-    return pa - pb;
-  });
-}
+const PRICE_FILTERS: Array<[PriceFilter, string]> = [
+  ['all', 'All'],
+  ['free', 'Free only'],
+  ['under_300', 'Under ₹300'],
+  ['under_500', 'Under ₹500'],
+];
 
 function SkeletonBookCard() {
   return (
@@ -129,15 +89,14 @@ function AvailabilityBadge({ book }: { book: LiveBookResult }) {
   if (book.availability === 'borrow') {
     return (
       <Badge className="border-transparent bg-sky-100 text-sky-950 dark:bg-sky-900/70 dark:text-sky-100 text-[11px]">
-        Borrow free
+        Borrow
       </Badge>
     );
   }
-  const formattedPrice = formatBookPrice(book.priceAmount, book.priceCurrency);
   if (book.availability === 'paid') {
     return (
       <Badge className="border-transparent bg-amber-100 text-amber-950 dark:bg-amber-900/60 dark:text-amber-100 text-[11px]">
-        {formattedPrice ?? 'Paid ebook'}
+        {getBookPrice(book)?.label ?? 'Price unavailable'}
       </Badge>
     );
   }
@@ -146,11 +105,15 @@ function AvailabilityBadge({ book }: { book: LiveBookResult }) {
 
 function getOfferLabel(availability: LiveBookResult['availability']): string {
   if (availability === 'free') return 'Read free';
-  if (availability === 'borrow') return 'Borrow free';
+  if (availability === 'borrow') return 'Borrow';
   return 'Buy ebook';
 }
 
 function getPrimaryAction(book: LiveBookResult) {
+  if (book.availability === 'paid' && !isTrulyFreeBook(book)) {
+    const price = getBookPrice(book);
+    if (price) return { label: 'Buy ebook', url: price.url };
+  }
   const actions = book.sources.flatMap((source) => {
     const url = getBookOfferUrl(source);
     return url ? [{ label: getOfferLabel(source.availability), url, availability: source.availability }] : [];
@@ -322,69 +285,43 @@ export function ExploreLibraryPage() {
   const [filter, setFilter] = useState<PriceFilter>('all');
   const [sort, setSort] = useState<SortOption>('free_first');
 
-  const [searchResults, setSearchResults] = useState<LiveBookResult[]>([]);
-  const [completedQuery, setCompletedQuery] = useState('');
-  const [loadingSearch, setLoadingSearch] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchState, setSearchState] = useState<{ query: string; update: LiveBookSearchUpdate } | null>(null);
   const [retryCounter, setRetryCounter] = useState(0);
 
   const [selectedBook, setSelectedBook] = useState<LiveBookResult | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const searchAbortRef = useRef<AbortController | null>(null);
-  const query = searchInput.trim();
+  const query = normalizeLibraryQuery(searchInput);
+  const isSearching = query.length >= MIN_LIBRARY_QUERY_LENGTH;
+
+  const updateSearchInput = (value: string) => {
+    setSearchInput(value);
+    if (normalizeLibraryQuery(value) !== query) {
+      setDebouncedQuery('');
+      setSearchState(null);
+    }
+  };
 
   // Debounce search query (400ms)
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query);
-    }, 400);
+    if (!isSearching || query === debouncedQuery) return;
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 400);
     return () => window.clearTimeout(timer);
-  }, [query]);
-
-  // Live parallel search across Google Books, Open Library, and Gutendex with AbortController
-  const runSearch = useCallback(async (query: string) => {
-    searchAbortRef.current?.abort();
-    if (!query) {
-      setSearchResults([]);
-      setCompletedQuery('');
-      setSearchError(null);
-      setLoadingSearch(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    searchAbortRef.current = controller;
-    setLoadingSearch(true);
-    setSearchError(null);
-
-    try {
-      const { results, allFailed } = await searchBooksLive(query, controller.signal);
-      if (controller.signal.aborted) return;
-      if (allFailed) {
-        setSearchError('Unable to reach book search providers right now. Please try again.');
-        setSearchResults([]);
-      } else {
-        setSearchResults(results);
-      }
-    } catch (err) {
-      if ((err as { name?: string })?.name === 'AbortError') return;
-      setSearchError('Search failed unexpectedly. Please retry.');
-      setSearchResults([]);
-    } finally {
-      if (!controller.signal.aborted) {
-        setCompletedQuery(query);
-        setLoadingSearch(false);
-      }
-    }
-  }, []);
+  }, [debouncedQuery, isSearching, query]);
 
   useEffect(() => {
-    void runSearch(debouncedQuery);
-    return () => {
-      searchAbortRef.current?.abort();
-    };
-  }, [debouncedQuery, retryCounter, runSearch]);
+    if (!isSearching || query !== debouncedQuery) return;
+    const controller = new AbortController();
+    void searchBooksLive(query, controller.signal, (update) => setSearchState({ query, update }))
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setSearchState({
+          query,
+          update: { results: getInstantBookResults(query), allFailed: true, pendingProviders: [], googleRateLimited: false },
+        });
+      });
+    return () => controller.abort();
+  }, [debouncedQuery, isSearching, query, retryCounter]);
 
   // Enrich selected modal book if missing cover or description
   useEffect(() => {
@@ -413,25 +350,32 @@ export function ExploreLibraryPage() {
       dataClient.upsertUserBook(profile!.id, book.id, { status: 'want_to_read' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['userBooks', profile?.id] }),
   });
-  const search = query.toLowerCase();
+  const search = isSearching ? query : '';
   const catalogueMatches = catalogue.filter((book) =>
-    [book.title, book.author, book.genre, ...book.keywords]
-      .some((field) => field?.toLowerCase().includes(search))
+    [book.title, book.author, book.genre, book.isbn, ...book.keywords]
+      .some((field) => field && normalizeLibraryQuery(field).includes(search))
   );
 
-  const visibleSearchResults = useMemo(
-    () => filterAndSortBooks(searchResults, filter, sort),
-    [searchResults, filter, sort]
+  const instantResults = useMemo(() => getInstantBookResults(query), [query]);
+  const searchUpdate = searchState?.query === query ? searchState.update : undefined;
+  const searchResults = searchUpdate?.results ?? instantResults;
+  const currentEditions = isSearching ? searchResults : SUGGESTED_BOOKS;
+  const visibleEditions = useMemo(
+    () => filterAndSortBooks(currentEditions, filter, sort),
+    [currentEditions, filter, sort]
   );
+  const priceCounts = useMemo(() => countBooksByPrice(currentEditions), [currentEditions]);
 
-  const visibleSuggested = useMemo(
-    () => filterAndSortBooks(SUGGESTED_BOOKS, filter, sort),
-    [filter, sort]
-  );
-
-  const isSearching = Boolean(query);
-  const searchPending = isSearching && (loadingSearch || query !== completedQuery);
-  const onlineResultsCount = visibleSearchResults.length;
+  const pendingProviders = searchUpdate?.pendingProviders;
+  const searchPending = isSearching && (!pendingProviders || pendingProviders.length > 0);
+  const onlineResultsCount = visibleEditions.length;
+  const showEmptyPriceRange = filter !== 'all' && !searchPending &&
+    visibleEditions.length === 0 && catalogueMatches.length === 0;
+  const searchStatus = searchPending
+    ? pendingProviders ? `Searching ${pendingProviders.join(', ')}…` : 'Searching online editions…'
+    : !searchUpdate?.allFailed
+      ? `${onlineResultsCount} online ${onlineResultsCount === 1 ? 'edition' : 'editions'} found.`
+      : '';
 
   return (
     <div className="space-y-6">
@@ -457,7 +401,13 @@ export function ExploreLibraryPage() {
               aria-label="Search library"
               placeholder="Title, author, keyword, or ISBN"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => updateSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && isSearching) {
+                  e.preventDefault();
+                  setDebouncedQuery(query);
+                }
+              }}
               className="h-11 pl-9 pr-12"
             />
             {searchInput && (
@@ -468,7 +418,7 @@ export function ExploreLibraryPage() {
                 className="absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2"
                 aria-label="Clear library search"
                 onClick={() => {
-                  setSearchInput('');
+                  updateSearchInput('');
                   searchInputRef.current?.focus();
                 }}
               >
@@ -494,14 +444,7 @@ export function ExploreLibraryPage() {
         </div>
 
         <div className="flex flex-wrap gap-2" role="group" aria-label="Availability filters">
-          {(
-            [
-              ['all', 'All'],
-              ['free', 'Free only'],
-              ['under_300', 'Under ₹300'],
-              ['under_500', 'Under ₹500'],
-            ] as Array<[PriceFilter, string]>
-          ).map(([val, label]) => (
+          {PRICE_FILTERS.map(([val, label]) => (
             <Button
               key={val}
               type="button"
@@ -510,20 +453,19 @@ export function ExploreLibraryPage() {
               aria-pressed={filter === val}
               onClick={() => setFilter(val)}
             >
-              {label}
+              {label} ({priceCounts[val] + catalogueMatches.length})
             </Button>
           ))}
         </div>
       </div>
 
       {/* Results Area */}
-      <p role="status" className="sr-only">
-        {searchPending
-          ? 'Searching online editions.'
-          : isSearching && !searchError
-            ? `${onlineResultsCount} online ${onlineResultsCount === 1 ? 'edition' : 'editions'} found.`
-            : ''}
-      </p>
+      {isSearching && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {searchStatus}
+          {searchUpdate?.googleRateLimited && ' Google Books is rate-limited. Try again in a minute.'}
+        </p>
+      )}
       {catalogueError && <p role="alert">The full-text catalogue could not be loaded.</p>}
       {catalogueMatches.length > 0 && (
         <section className="space-y-4">
@@ -541,6 +483,7 @@ export function ExploreLibraryPage() {
                       <CardTitle className="mt-3 group-hover:underline group-hover:underline-offset-4">{book.title}</CardTitle>
                     </Link>
                     <CardDescription>{book.author}</CardDescription>
+                    <div><Badge variant="success" className="text-[11px]">Free</Badge></div>
                   </CardHeader>
                   {profile && (
                     <CardFooter className="mt-auto flex flex-col items-start gap-2">
@@ -560,20 +503,30 @@ export function ExploreLibraryPage() {
         </section>
       )}
 
+      {showEmptyPriceRange && (
+        <Card>
+          <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+            <p>No books match this price range. Try All or a higher budget.</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => setFilter('all')}>
+              Show All
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {isSearching ? (
-        searchPending ? (
+        searchPending && catalogueMatches.length === 0 && searchResults.length === 0 ? (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Searching online editions…</p>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 3 }).map((_, idx) => (
                 <SkeletonBookCard key={idx} />
               ))}
             </div>
           </div>
-        ) : searchError ? (
+        ) : searchUpdate?.allFailed && visibleEditions.length === 0 ? (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-              <span>{searchError}</span>
+              <span>Unable to reach book search providers right now. Please try again.</span>
               <Button
                 type="button"
                 size="sm"
@@ -585,29 +538,23 @@ export function ExploreLibraryPage() {
               </Button>
             </AlertDescription>
           </Alert>
-        ) : visibleSearchResults.length === 0 ? (
+        ) : !searchPending && visibleEditions.length === 0 && filter === 'all' && catalogueMatches.length === 0 ? (
           <Card>
             <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
-              <p>No online editions matched “{query}”{filter !== 'all' ? ' with these filters' : ''}.</p>
-              {filter === 'all' ? (
-                <p>Try a different title, author, or ISBN.</p>
-              ) : (
-                <Button type="button" variant="outline" size="sm" onClick={() => setFilter('all')}>
-                  Clear availability filter
-                </Button>
-              )}
+              <p>No online editions matched “{query}”.</p>
+              <p>Try a different title, author, or ISBN.</p>
             </CardContent>
           </Card>
-        ) : (
+        ) : visibleEditions.length > 0 && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h3 className="text-xl font-semibold">Online Editions</h3>
               <p className="text-sm text-muted-foreground">{onlineResultsCount} found</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleSearchResults.map((book, idx) => (
+              {visibleEditions.map((book) => (
                 <LibraryBookCard
-                  key={`${book.id}-${idx}`}
+                  key={book.id}
                   book={book}
                   onSelect={setSelectedBook}
                 />
@@ -615,11 +562,11 @@ export function ExploreLibraryPage() {
             </div>
           </section>
         )
-      ) : (
+      ) : visibleEditions.length > 0 && (
         <div className="space-y-8">
           <h3 className="text-xl font-semibold">Suggested Reading</h3>
           {SUGGESTED_CATEGORIES.map((category) => {
-            const group = visibleSuggested.filter((b) => b.category === category);
+            const group = visibleEditions.filter((b) => b.category === category);
             if (group.length === 0) return null;
             return (
               <div key={category} className="space-y-3">

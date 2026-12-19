@@ -1181,15 +1181,20 @@ export class MockDataAdapter implements IDataClient {
       throw new Error('Administrator privileges required.');
     }
     const category = db.categories.find((c) => c.slug === input.categorySlug);
-    const chapters = input.contentText
-      .split(/\n(?=Chapter\s+|Section\s+)/i)
+    const contentText = input.contentText.replace(/\r\n?/g, '\n').trim();
+    const chapters = contentText
+      .split(/\n(?=Chapter\s+\w+|Book\s+\w+|Letter\s+\d+|Section\s+\d+)/i)
       .map((chunk) => chunk.trim())
       .filter(Boolean)
-      .map((content, index) => ({
-        index,
-        title: `Section ${index + 1}`,
-        content,
-      }));
+      .map((section, index) => {
+        const [firstLine, ...body] = section.split('\n');
+        const hasHeading = /^(Chapter|Book|Letter|Section)\s+/i.test(firstLine);
+        return {
+          index,
+          title: hasHeading ? firstLine : `Chapter ${index + 1}`,
+          content: hasHeading ? body.join('\n').trim() || firstLine : section,
+        };
+      });
 
     const book: Book = {
       id: generateId(),
@@ -1199,8 +1204,8 @@ export class MockDataAdapter implements IDataClient {
       categoryId: category?.id ?? null,
       categoryName: category?.name,
       coverUrl: null,
-      contentText: input.contentText,
-      chapters: chapters.length > 0 ? chapters : [{ index: 0, title: 'Chapter 1', content: input.contentText }],
+      contentText,
+      chapters,
       keywords: [],
       sourceUrl: input.sourceUrl,
       license: input.license,
