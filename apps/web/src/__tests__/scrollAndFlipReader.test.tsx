@@ -113,6 +113,41 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
     }
   });
 
+  it('starts the footer reveal at 60% visibility using a shared writing duration', () => {
+    let notify: IntersectionObserverCallback | undefined;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const observer = { observe, disconnect } as unknown as IntersectionObserver;
+    const createObserver = vi.fn(function (callback: IntersectionObserverCallback) {
+      notify = callback;
+      return observer;
+    });
+    vi.stubGlobal('IntersectionObserver', createObserver);
+    try {
+      render(<FooterQuote />);
+      const footer = screen.getByTestId('footer-quote');
+      const quote = footer.querySelector('.footer-quote')!;
+      expect(createObserver).toHaveBeenCalledWith(expect.any(Function), { threshold: 0.6 });
+      expect(observe).toHaveBeenCalledWith(footer);
+      expect(quote).toHaveClass('lamplit-handwrite-footer');
+
+      const intersect = (intersectionRatio: number) => act(() => {
+        notify?.([{ isIntersecting: true, intersectionRatio } as IntersectionObserverEntry], observer);
+      });
+      intersect(0.59);
+      expect(quote).toHaveClass('lamplit-handwrite-footer');
+      intersect(0.6);
+      expect(quote).toHaveClass('lamplit-handwrite-footer-active');
+      expect(footer.querySelector('.lamplit-pen-nib-footer-active')).toBeInTheDocument();
+      expect(footer.querySelector('.lamplit-footer-author-active')).toBeInTheDocument();
+      const length = (quote.textContent ?? '').length - 2; // Exclude quotation marks.
+      expect(footer.style.getPropertyValue('--write-duration')).toBe(`${Math.min(12000, Math.max(7000, 90 * length))}ms`);
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders real Gutenberg/OpenLibrary cover images and falls back on error', () => {
     expect(resolveBookCoverUrl(null, '9780141439518')).toBe(
       'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg?default=false'
