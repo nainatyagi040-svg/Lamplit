@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
@@ -78,6 +78,7 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
             availability: 'free',
             label: 'Free',
             ebookAccess: 'public',
+            readLink: 'https://openlibrary.org/works/OL1W',
           },
         ],
       },
@@ -290,5 +291,70 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ results: [] })));
     const { results } = await searchBooksLive('Available Edition');
     expect(results.map(({ title }) => title)).toEqual(['Available Edition']);
+  });
+
+  it('searches on Enter and changes price filters without requesting providers again', async () => {
+    const client = new MockDataAdapter();
+    await client.signIn('alice@lamplit.edu', 'Password123!');
+    window.history.pushState({}, '', '/library');
+    const fetchSearch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'www.googleapis.com' && url.searchParams.get('maxResults') === '20') {
+        return Response.json({ items: [{
+          id: 'available-for-sale',
+          volumeInfo: {
+            title: 'A Paid Edition', authors: ['A. Writer'], description: 'A paid book for testing.',
+            imageLinks: { thumbnail: 'https://books.google.com/books/content?id=available-for-sale' },
+          },
+          saleInfo: {
+            saleability: 'FOR_SALE', buyLink: 'https://play.google.com/store/books/details?id=available-for-sale',
+            retailPrice: { amount: 4, currencyCode: 'USD' },
+          },
+        }] });
+      }
+      if (url.pathname === '/search.json') {
+        return Response.json({ docs: [{
+          key: '/works/OL123W', title: 'A Borrowable Edition', author_name: ['B. Writer'],
+          ebook_access: 'borrowable', cover_i: 123,
+        }] });
+      }
+      return Response.json({ results: [] });
+    });
+    const providerCalls = () => fetchSearch.mock.calls.filter(([input]) => {
+      const url = new URL(String(input));
+      return url.searchParams.get('maxResults') === '20' ||
+        url.pathname === '/search.json' || url.hostname === 'gutendex.com';
+    });
+    vi.stubGlobal('fetch', fetchSearch);
+
+    try {
+      render(<App />);
+      const input = await screen.findByRole('textbox', { name: 'Search library' });
+      const library = within(document.getElementById('library')!);
+      fireEvent.change(input, { target: { value: 'xy' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(providerCalls()).toHaveLength(0);
+      fireEvent.change(input, { target: { value: 'price filter integration' } });
+      expect(providerCalls()).toHaveLength(0);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(providerCalls()).toHaveLength(3);
+
+      const user = userEvent.setup();
+      const group = library.getByRole('group', { name: 'Availability filters' });
+      const chips = within(group);
+      await user.click(await chips.findByRole('button', { name: 'Under ₹300 (0)' }));
+      expect(library.getByText('No books match this price range. Try All or a higher budget.')).toBeInTheDocument();
+      await user.click(library.getByRole('button', { name: 'Show All' }));
+      expect(chips.getByRole('button', { name: 'All (2)' })).toHaveAttribute('aria-pressed', 'true');
+      expect(library.getByText('A Borrowable Edition')).toBeInTheDocument();
+      expect(library.getByText('Borrow', { selector: 'div' })).toBeInTheDocument();
+      await user.click(chips.getByRole('button', { name: 'Under ₹500 (1)' }));
+      expect(library.getByText('A Paid Edition')).toBeInTheDocument();
+      expect(library.getByText(/≈₹360/)).toBeInTheDocument();
+      expect(library.queryByText('A Borrowable Edition')).not.toBeInTheDocument();
+      expect(providerCalls()).toHaveLength(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -169,18 +169,13 @@ export function formatBookPrice(amount?: number, currency?: string): string | nu
   if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
     return null;
   }
-  const curr = currency?.trim() || 'INR';
-  if (curr === 'INR') {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(amount);
-  }
+  const curr = currency?.trim().toUpperCase();
+  if (!curr) return `${amount} (currency unavailable)`;
   try {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: curr,
+      minimumFractionDigits: curr === 'INR' ? 0 : undefined,
       maximumFractionDigits: 2,
     }).format(amount);
   } catch {
@@ -243,11 +238,11 @@ export function isTrulyFreeSource(src: BookSourceOffer): boolean {
 }
 
 export function isTrulyFreeBook(book: LiveBookResult): boolean {
-  if (book.availability !== 'free') return false;
-  if (book.sources.length > 0) {
-    return book.sources.some(isTrulyFreeSource);
-  }
-  return Boolean(book.freeSourceName);
+  return book.sources.some(isVerifiedFreeOffer);
+}
+
+function isVerifiedFreeOffer(source: BookSourceOffer): boolean {
+  return isTrulyFreeSource(source) && Boolean(getBookOfferUrl(source));
 }
 
 const AVAILABILITY_RANK: Record<AvailabilityKind, number> = {
@@ -256,6 +251,72 @@ const AVAILABILITY_RANK: Record<AvailabilityKind, number> = {
   paid: 2,
   preview: 3,
 };
+
+export type PriceFilter = 'all' | 'free' | 'under_300' | 'under_500';
+export type SortOption = 'free_first' | 'price_asc';
+
+// Approximate INR per unit of each currency, used for the budget chips and price sorting.
+const APPROXIMATE_INR_RATES = new Map([
+  ['INR', 1],
+  ['USD', 90],
+  ['GBP', 120],
+  ['EUR', 105],
+]);
+const PRICE_LIMITS = { under_300: 300, under_500: 500 };
+
+export function getBookPrice(book: LiveBookResult) {
+  let best: { url: string; label: string; inr: number; hasPrice: boolean } | undefined;
+  for (const offer of book.sources) {
+    if (offer.availability !== 'paid') continue;
+    const url = getBookOfferUrl(offer);
+    if (!url) continue;
+
+    const currency = offer.priceCurrency?.trim().toUpperCase();
+    const price = formatBookPrice(offer.priceAmount, currency);
+    const rate = APPROXIMATE_INR_RATES.get(currency ?? '');
+    const inr = price && rate && offer.priceAmount !== undefined ? offer.priceAmount * rate : Infinity;
+    let label = price ?? 'Price unavailable';
+    if (price && currency && currency !== 'INR') {
+      const converted = Number.isFinite(inr) ? formatBookPrice(inr, 'INR') : null;
+      label += converted ? ` · ≈${converted}` : ' · Currency unsupported for INR filters';
+    }
+    if (!best || inr < best.inr || (price && !best.hasPrice)) {
+      best = { url, label, inr, hasPrice: Boolean(price) };
+    }
+  }
+  return best;
+}
+
+function matchesPriceFilter(filter: PriceFilter, isFree: boolean, availability: AvailabilityKind, price: number): boolean {
+  if (filter === 'all' || isFree) return true;
+  return filter !== 'free' && availability === 'paid' && price <= PRICE_LIMITS[filter];
+}
+
+export function countBooksByPrice(books: LiveBookResult[]): Record<PriceFilter, number> {
+  const counts = { all: books.length, free: 0, under_300: 0, under_500: 0 };
+  for (const book of books) {
+    const free = isTrulyFreeBook(book);
+    const price = getBookPrice(book)?.inr ?? Infinity;
+    if (free) counts.free += 1;
+    if (matchesPriceFilter('under_300', free, book.availability, price)) counts.under_300 += 1;
+    if (matchesPriceFilter('under_500', free, book.availability, price)) counts.under_500 += 1;
+  }
+  return counts;
+}
+
+export function filterAndSortBooks(books: LiveBookResult[], filter: PriceFilter, sort: SortOption): LiveBookResult[] {
+  return books.flatMap((book) => {
+    const free = isTrulyFreeBook(book);
+    const price = free ? 0 : getBookPrice(book)?.inr ?? Infinity;
+    if (!matchesPriceFilter(filter, free, book.availability, price)) return [];
+    const rank = AVAILABILITY_RANK[free ? 'free' : book.availability];
+    return [{ book, price: book.availability === 'borrow' ? 0 : price, rank }];
+  }).sort((a, b) => {
+    if (sort === 'free_first' && a.rank !== b.rank) return a.rank - b.rank;
+    if (a.price !== b.price) return a.price - b.price;
+    return a.rank - b.rank;
+  }).map(({ book }) => book);
+}
 
 export function mergeBookResults(candidates: LiveBookResult[]): LiveBookResult[] {
   const map = new Map<string, LiveBookResult>();
@@ -275,7 +336,7 @@ export function mergeBookResults(candidates: LiveBookResult[]): LiveBookResult[]
         gutenbergCoverUrl: item.gutenbergCoverUrl,
         extraCoverUrl: item.coverUrl,
       });
-      const verifiedFreeSource = item.sources.find(isTrulyFreeSource);
+      const verifiedFreeSource = item.sources.find(isVerifiedFreeOffer);
       const cleanAvailability: AvailabilityKind = verifiedFreeSource
         ? 'free'
         : item.availability === 'free'
@@ -342,12 +403,7 @@ export function mergeBookResults(candidates: LiveBookResult[]): LiveBookResult[]
     if (!existing.previewLink && item.previewLink) existing.previewLink = item.previewLink;
     if (!existing.buyLink && item.buyLink) existing.buyLink = item.buyLink;
 
-    if (item.priceAmount && (!existing.priceAmount || item.priceAmount < existing.priceAmount)) {
-      existing.priceAmount = item.priceAmount;
-      existing.priceCurrency = item.priceCurrency;
-    }
-
-    const itemFreeSource = item.sources.find(isTrulyFreeSource);
+    const itemFreeSource = item.sources.find(isVerifiedFreeOffer);
     const effectiveAvailability: AvailabilityKind = itemFreeSource
       ? 'free'
       : item.availability === 'free'

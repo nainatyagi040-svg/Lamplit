@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getInstantBookResults, searchBooksLive, type LiveBookSearchUpdate } from '@/lib/librarySearch';
+import {
+  countBooksByPrice,
+  filterAndSortBooks,
+  getBookPrice,
+  getInstantBookResults,
+  mergeBookResults,
+  searchBooksLive,
+  type BookSourceOffer,
+  type LiveBookResult,
+  type LiveBookSearchUpdate,
+} from '@/lib/librarySearch';
 
 describe('progressive library search', () => {
   afterEach(() => {
@@ -93,5 +103,79 @@ describe('progressive library search', () => {
     await expect(searchBooksLive('cooldown example')).resolves.toMatchObject({ googleRateLimited: false });
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(getInstantBookResults('cooldown example')).toEqual([]);
+  });
+});
+
+function edition(id: string, source: BookSourceOffer): LiveBookResult {
+  return {
+    id, title: id, authors: ['A. Writer'], description: '', category: 'General',
+    coverUrl: null, isbn: null, availability: source.availability, sources: [source],
+    priceAmount: source.priceAmount, priceCurrency: source.priceCurrency,
+  };
+}
+
+function paid(id: string, amount?: number, currency?: string): LiveBookResult {
+  return edition(id, {
+    provider: 'Google Books', availability: 'paid', label: `${currency} ${amount}`,
+    priceAmount: amount, priceCurrency: currency, googleSaleability: 'FOR_SALE',
+    buyLink: `https://play.google.com/store/books/details?id=${id}`,
+  });
+}
+
+describe('filterAndSortBooks', () => {
+  const free = edition('free', {
+    provider: 'Project Gutenberg', availability: 'free', label: 'Free',
+    readLink: 'https://www.gutenberg.org/ebooks/7164',
+  });
+  const borrow = edition('borrow', {
+    provider: 'Open Library', availability: 'borrow', label: 'Borrow', ebookAccess: 'borrowable',
+    readLink: 'https://openlibrary.org/works/OL123W', priceAmount: 1, priceCurrency: 'INR',
+  });
+
+  it('keeps price ranges nested and includes only verified free and qualifying paid books', () => {
+    const unsafe = edition('unsafe', { ...free.sources[0], readLink: 'https://example.com/ebooks/7164' });
+    const books = [
+      paid('above-500', 500.01, 'INR'), paid('at-500', 500, 'INR'),
+      paid('above-300', 300.01, 'INR'), paid('at-300', 300, 'INR'), free, borrow, unsafe,
+    ];
+    expect(filterAndSortBooks(books, 'free', 'free_first')).toEqual([free]);
+    expect(filterAndSortBooks(books, 'under_300', 'free_first').map((book) => book.id)).toEqual(['free', 'at-300']);
+    expect(filterAndSortBooks(books, 'under_500', 'free_first').map((book) => book.id))
+      .toEqual(['free', 'at-300', 'above-300', 'at-500']);
+    expect(filterAndSortBooks(books, 'all', 'free_first')).toHaveLength(books.length);
+    expect(countBooksByPrice(books)).toEqual({ all: 7, free: 1, under_300: 2, under_500: 4 });
+  });
+
+  it('keeps a borrowable title under All and recognizes an independently verified free edition', () => {
+    const buyEdition = { ...paid('buy', 100, 'INR'), title: borrow.title };
+    const borrowedAndPaid = mergeBookResults([borrow, buyEdition]);
+    expect(filterAndSortBooks(borrowedAndPaid, 'under_500', 'price_asc')).toEqual([]);
+    expect(filterAndSortBooks(borrowedAndPaid, 'all', 'price_asc')).toEqual(borrowedAndPaid);
+
+    const borrowedAndFree = mergeBookResults([...borrowedAndPaid, { ...free, title: borrow.title }]);
+    expect(filterAndSortBooks(borrowedAndFree, 'free', 'price_asc')).toEqual(borrowedAndFree);
+    expect(borrowedAndFree).toHaveLength(1);
+  });
+
+  it('filters and sorts converted prices in INR and explains why unknown prices stay under All', () => {
+    const usd = paid('usd', 5, ' usd ');
+    const gbp = paid('gbp', 2.5, 'GBP');
+    const eur = paid('eur', 2, 'EUR');
+    const unsupported = paid('unsupported', 2, 'CAD');
+    const noPrice = paid('no-price', undefined, 'INR');
+    const noCurrency = paid('no-currency', 2);
+    const books = [usd, gbp, eur, unsupported, noPrice, noCurrency, paid('inr', 225, 'INR')];
+
+    expect(filterAndSortBooks(books, 'under_300', 'price_asc').map((book) => book.id)).toEqual(['eur', 'inr', 'gbp']);
+    expect(filterAndSortBooks(books, 'under_500', 'price_asc').map((book) => book.id)).toEqual(['eur', 'inr', 'gbp', 'usd']);
+    expect(filterAndSortBooks(books, 'all', 'price_asc')).toHaveLength(7);
+    expect(getBookPrice(usd)?.label).toContain('≈₹450');
+    expect(getBookPrice(unsupported)?.label).toContain('Currency unsupported for INR filters');
+    expect(getBookPrice(noPrice)?.label).toBe('Price unavailable');
+    expect(getBookPrice(noCurrency)?.label).toContain('currency unavailable');
+
+    const mergedOffers = mergeBookResults([usd, { ...paid('inr-edition', 260, 'INR'), title: usd.title }]);
+    expect(getBookPrice(mergedOffers[0])).toMatchObject({ inr: 260, label: '₹260' });
+    expect(filterAndSortBooks(mergedOffers, 'under_300', 'price_asc')).toEqual(mergedOffers);
   });
 });
