@@ -15,7 +15,8 @@
     "typecheck": "npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
     "lint": "npm run lint --workspace=apps/api && npm run lint --workspace=apps/web",
     "test": "npm run test --workspace=apps/api && npm run test --workspace=apps/web",
-    "import:books": "node scripts/import-gutenberg.js"
+    "import:books": "node scripts/import-gutenberg.js",
+    "verify:catalogue": "node scripts/verify-catalogue.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
