@@ -152,7 +152,7 @@ export function MyProgressPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
+      <div className="lamplit-section-heading">
         <h2 className="text-2xl font-semibold tracking-tight">My Progress</h2>
         <p className="text-sm text-muted-foreground">
           Track reading sessions, daily habit streaks, Pomodoro focus blocks, and semester lists.
@@ -210,7 +210,7 @@ export function MyProgressPage() {
       </div>
 
       {/* 14-Day Streak Calendar & Milestone Badges */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -220,12 +220,12 @@ export function MyProgressPage() {
             <CardDescription>Days with at least one completed reading session.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {last14Days.map((day) => (
                 <div
                   key={day.iso}
                   title={day.iso}
-                  className={`rounded-md border p-2 text-center text-xs ${
+                  className={`rounded-md border px-0.5 py-2 text-center text-xs sm:px-2 ${
                     day.active
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-muted text-muted-foreground'
@@ -250,7 +250,7 @@ export function MyProgressPage() {
           <CardContent className="grid grid-cols-2 gap-3">
             {milestones.map((m) => (
               <div key={m.name} className="rounded-md border p-3 space-y-1">
-                <div className="flex items-center justify-between gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-sm font-medium">{m.name}</p>
                   <Badge variant={m.earned ? 'success' : 'outline'}>
                     {m.earned ? 'Earned' : 'Locked'}
@@ -264,16 +264,16 @@ export function MyProgressPage() {
       </div>
 
       {/* Goals, Pomodoro Timer & Semester Lists */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Solo Pomodoro Timer</CardTitle>
             <CardDescription>Run a 25-minute focus sprint or 5-minute break.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="font-mono text-3xl font-semibold">{formatDuration(pomodoroSec)}</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   size="sm"
@@ -308,7 +308,7 @@ export function MyProgressPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t">
+            <div className="grid grid-cols-1 gap-3 border-t pt-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="solo-minutes">Log Minutes</Label>
                 <Input

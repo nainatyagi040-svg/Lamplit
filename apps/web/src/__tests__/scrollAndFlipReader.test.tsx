@@ -68,7 +68,7 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
 
     render(
       <BookCover
-        title="Pride and Prejudice"
+        title="Example Regency Novel"
         author="Jane Austen"
         coverCandidates={[
           'https://books.google.com/cover1.jpg',
@@ -78,7 +78,7 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
       />
     );
 
-    const img = screen.getByAltText('Cover of Pride and Prejudice') as HTMLImageElement;
+    const img = screen.getByAltText('Cover of Example Regency Novel') as HTMLImageElement;
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img.src).toContain('cover1.jpg');
 
@@ -87,13 +87,13 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
     Object.defineProperty(img, 'naturalHeight', { value: 30, configurable: true });
     fireEvent.load(img);
 
-    const nextImg = screen.getByAltText('Cover of Pride and Prejudice') as HTMLImageElement;
+    const nextImg = screen.getByAltText('Cover of Example Regency Novel') as HTMLImageElement;
     expect(nextImg.src).toContain('covers.openlibrary.org/b/id/99-L.jpg');
 
     // Second candidate errors -> falls back to generated LAMPLIT cover
     fireEvent.error(nextImg);
-    expect(screen.queryByAltText('Cover of Pride and Prejudice')).not.toBeInTheDocument();
-    expect(screen.getByText('Pride and Prejudice')).toBeInTheDocument();
+    expect(screen.queryByAltText('Cover of Example Regency Novel')).not.toBeInTheDocument();
+    expect(screen.getByText('Example Regency Novel')).toBeInTheDocument();
   });
 
   it('controls BackgroundAudioPlayer, displays steaming cup icon, and pauses in Silent Rooms', async () => {

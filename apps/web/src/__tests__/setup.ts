@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import { beforeEach, vi } from 'vitest';
+import { resetDataClientForTests } from '@/lib/data';
 import { resetMockDatabase } from '@/lib/data/mockAdapter';
 
+vi.stubEnv('VITE_ALLOW_MOCK', 'true');
 configure({ asyncUtilTimeout: 5000 });
 
 if (typeof HTMLCanvasElement !== 'undefined') {
@@ -93,7 +95,7 @@ globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         docs: [
           {
             key: '/works/OL123W',
-            title: 'Pride and Prejudice',
+            title: 'Example Regency Novel',
             author_name: ['Jane Austen'],
             isbn: ['9780141439518'],
             ebook_access: 'public',
@@ -112,7 +114,7 @@ globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         results: [
           {
             id: isArt ? 132 : 1342,
-            title: isArt ? 'The Art of War' : 'Pride and Prejudice',
+            title: isArt ? 'The Art of War' : 'Example Regency Novel',
             authors: [{ name: isArt ? 'Tzu, Sun' : 'Austen, Jane' }],
             subjects: ['Classic Literature'],
             formats: {
@@ -128,6 +130,9 @@ globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
 }) as typeof fetch;
 
 beforeEach(() => {
+  vi.unstubAllEnvs();
+  vi.stubEnv('VITE_ALLOW_MOCK', 'true');
+  resetDataClientForTests();
   resetMockDatabase();
   window.localStorage.clear();
 });

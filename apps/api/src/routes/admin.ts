@@ -104,7 +104,6 @@ adminRouter.post('/admin/books/import', async (req: AuthenticatedRequest, res, n
         cover_url: input.coverUrl,
         content_text: input.contentText,
         chapters,
-        page_count: Math.max(1, Math.ceil(input.contentText.length / 1500)),
         keywords: input.keywords,
         source_url: input.sourceUrl,
         license: input.license,

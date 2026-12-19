@@ -2,20 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-@font-face {
-  font-family: "Priestacy Signature";
-  src: url("/fonts/priestacy-signature.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer base {
   :root {
-    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-serif: "Lora", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-serif: "Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", serif;
     --font-cursive: "Great Vibes", "Snell Roundhand", cursive;
-    --font-script: "Priestacy Signature", "Mrs Saint Delafield", "Snell Roundhand", cursive;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* Core Coffee-House Palette (Light) */
@@ -44,14 +35,14 @@
     --surface-glass: rgba(255, 250, 242, 0.94);
     --surface-border: rgba(123, 82, 57, 0.16);
     --navbar-glass: rgba(250, 245, 236, 0.92);
-    --shadow-soft: 0 6px 20px -6px rgb(59 36 24 / 0.12);
+    --shadow-soft: 0 1px 2px rgb(59 36 24 / 0.05), 0 10px 26px -16px rgb(59 36 24 / 0.25);
 
     /* Semantic Tokens (Light) */
     --background: 36 65% 96%;           /* #FAF5EC */
     --foreground: 21 42% 16%;           /* #3B2418 */
     --card: 38 100% 97%;                /* #FFFAF2 */
     --card-foreground: 21 42% 16%;      /* #3B2418 */
-    --primary: 29 44% 44%;              /* #A06E3F */
+    --primary: 27 46% 36%;
     --primary-foreground: 36 65% 96%;   /* #FAF5EC */
     --secondary: 34 45% 85%;            /* #EADBC8 */
     --secondary-foreground: 21 42% 16%; /* #3B2418 */
@@ -62,8 +53,8 @@
     --destructive: 0 58% 42%;
     --destructive-foreground: 36 65% 96%;
     --border: 34 32% 76%;
-    --input: 34 32% 76%;
-    --ring: 29 44% 44%;
+    --input: 32 28% 54%;
+    --ring: 27 46% 36%;
     --radius: 0.75rem;
 
     /* Dynamic current text/border tokens */
@@ -87,6 +78,7 @@
 
   /* Soothing Warm Charcoal Dark Mode */
   .dark {
+    color-scheme: dark;
     --surface-glass: rgba(42, 35, 32, 0.94);
     --surface-border: rgba(255, 235, 210, 0.08);
     --navbar-glass: rgba(28, 25, 23, 0.88);
@@ -107,7 +99,7 @@
     --destructive: 0 55% 48%;
     --destructive-foreground: 34 48% 91%;
     --border: 30 16% 24%;
-    --input: 30 16% 24%;
+    --input: 30 14% 46%;
     --ring: 32 51% 57%;
 
     --fg-current: #F3E9DC;
@@ -184,12 +176,18 @@
     scroll-behavior: smooth;
   }
 
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+    color: hsl(var(--foreground));
+  }
+
   * {
     @apply border-border;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased transition-colors duration-300;
+    font-optical-sizing: auto;
   }
 
   .dark body {
@@ -197,17 +195,36 @@
     background-attachment: fixed;
   }
 
-  h1, h2, h3, .font-heading {
+  h1, h2, h3, h4, h5, h6, .font-heading {
     @apply font-serif;
     color: var(--mocha);
   }
 
-  .dark h1, .dark h2, .dark h3, .dark .font-heading {
+  .dark :is(h1, h2, h3, h4, h5, h6, .font-heading) {
     color: #f3e9dc;
   }
 
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  .lamplit-section-heading {
+    @apply rounded-xl border border-[color:var(--surface-border)] border-l-2 border-l-primary/60 bg-[var(--surface-glass)] px-4 py-4 shadow-espresso backdrop-blur-[8px] sm:px-6 sm:py-5;
+  }
+
+  .lamplit-section-heading h2 {
+    @apply text-2xl font-semibold leading-tight tracking-tight sm:text-[1.75rem];
+  }
+
+  .lamplit-section-heading p {
+    @apply mt-1.5 leading-relaxed;
+  }
+
+  .lamplit-auth {
+    @apply flex min-h-svh items-center justify-center bg-background px-4 py-8;
+    background-image: radial-gradient(ellipse at 50% 25%, hsl(var(--primary) / 0.13), transparent 62%);
   }
 }
 
@@ -343,23 +360,18 @@
 }
 
 .hero-tagline {
-  font-family: var(--font-script) !important;
+  font-family: var(--font-cursive);
   font-weight: 400;
-  font-style: normal;
   font-synthesis: none;
-  text-transform: none;
   letter-spacing: 0.01em;
   line-height: 1.25;
 }
 
 .footer-quote {
-  font-family: var(--font-script) !important;
+  font-family: var(--font-serif);
   font-weight: 400;
-  font-style: normal;
-  font-synthesis: none;
-  text-transform: none;
-  letter-spacing: 0.01em;
-  line-height: 1.3;
+  font-style: italic;
+  line-height: 1.4;
 }
 
 .lamplit-handwrite {
@@ -427,6 +439,11 @@
 .lamplit-reveal-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+.lamplit-reveal:focus-within {
+  opacity: 1;
+  transform: none;
 }
 
 .lamplit-book-perspective { perspective: 1800px; }

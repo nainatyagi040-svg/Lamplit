@@ -29,4 +29,18 @@ describe('Supabase SQL Migrations & RLS Policy Coverage', () => {
     expect(sql).toMatch(/create or replace function public\.join_reading_room/i);
     expect(sql).toMatch(/create or replace function public\.protect_profile_privileged_fields/i);
   });
+
+  it('configures supabase_realtime publication, replica identity full, and signup institution sync in migration 0004', () => {
+    const m0004 = fs.readFileSync(
+      path.join(migrationsDir, '0004_realtime_and_signup.sql'),
+      'utf8'
+    );
+    expect(m0004).toMatch(/pg_publication_tables/i);
+    expect(m0004).toMatch(/alter publication supabase_realtime add table public\.reading_rooms/i);
+    expect(m0004).toMatch(/alter publication supabase_realtime add table public\.room_members/i);
+    expect(m0004).toMatch(/alter publication supabase_realtime add table public\.discussions/i);
+    expect(m0004).toMatch(/alter table public\.room_members replica identity full/i);
+    expect(m0004).toMatch(/raw_user_meta_data->>'institution'/i);
+    expect(m0004).toMatch(/on conflict \(id\) do nothing/i);
+  });
 });

@@ -1,6 +1,8 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { parseEnv } from '../config/env.js';
+import * as supabaseAdminModule from '../lib/supabaseAdmin.js';
 
 const app = createApp();
 
@@ -108,5 +110,85 @@ describe('Lamplit API v1', () => {
       });
     expect(valid.status).toBe(200);
     expect(valid.body.valid).toBe(true);
+  });
+});
+
+describe('Lamplit API v1 Fail-Closed Production Guards', () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+    vi.restoreAllMocks();
+  });
+
+  it('(a) throws at startup when NODE_ENV=production without Supabase keys or safe CORS_ORIGIN', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+      })
+    ).toThrow(/Production misconfiguration/i);
+
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        API_DATA_MODE: 'supabase',
+        SUPABASE_URL: 'https://demo.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+        CORS_ORIGIN: 'http://localhost:5173',
+      })
+    ).toThrow(/CORS_ORIGIN/i);
+
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        API_DATA_MODE: 'supabase',
+        SUPABASE_URL: 'https://demo.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+        CORS_ORIGIN: '*',
+      })
+    ).toThrow(/CORS_ORIGIN/i);
+
+    const validProd = parseEnv({
+      NODE_ENV: 'production',
+      API_DATA_MODE: 'supabase',
+      SUPABASE_URL: 'https://demo.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+      CORS_ORIGIN: 'https://lamplit.vercel.app',
+    });
+    expect(validProd.isSupabaseEnabled).toBe(true);
+  });
+
+  it('(b) rejects mock-token-admin in production mode (401 with Supabase verification, 500 if admin client missing)', async () => {
+    process.env.NODE_ENV = 'production';
+
+    // When Supabase admin client exists in production, mock tokens go through Supabase JWT check -> 401
+    vi.spyOn(supabaseAdminModule, 'getSupabaseAdmin').mockReturnValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: null },
+          error: { message: 'Invalid JWT' },
+        }),
+      },
+    } as unknown as ReturnType<typeof supabaseAdminModule.getSupabaseAdmin>);
+
+    const rejectedRes = await request(app)
+      .get('/api/v1/admin/reports')
+      .set('Authorization', 'Bearer mock-token-admin');
+    expect(rejectedRes.status).toBe(401);
+    expect(rejectedRes.body.error.code).toBe('UNAUTHORIZED');
+
+    // When Supabase admin client is missing in production, return 500 Server misconfigured (never accept mock token)
+    vi.spyOn(supabaseAdminModule, 'getSupabaseAdmin').mockReturnValue(null);
+    const misconfiguredRes = await request(app)
+      .get('/api/v1/admin/reports')
+      .set('Authorization', 'Bearer mock-token-admin');
+    expect(misconfiguredRes.status).toBe(500);
+    expect(misconfiguredRes.body.error.message).toBe('Server misconfigured');
+  });
+
+  it('disables x-powered-by and applies helmet security headers', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 });

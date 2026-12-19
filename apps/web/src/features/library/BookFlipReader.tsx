@@ -75,7 +75,9 @@ export function BookFlipReader({
     setPageCursor(aligned);
     const activePage = pages[aligned];
     const maxReachable = Math.min(pages.length, aligned + stepSize);
-    const progress = Math.round((maxReachable / Math.max(1, pages.length)) * 100);
+    const progress = maxReachable === pages.length
+      ? 100
+      : Math.min(99, Math.round((maxReachable / Math.max(1, pages.length)) * 100));
     onPageChange(activePage.chapterIndex, progress);
     setTimeout(() => setFlipDirection(null), 320);
   };

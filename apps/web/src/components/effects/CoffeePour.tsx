@@ -764,7 +764,7 @@ export function CoffeePour({
         <div
           ref={potRef}
           data-testid="coffee-pot-source"
-          className="absolute top-16 -right-10 w-36 h-28 origin-[85%_45%] drop-shadow-[0_10px_18px_rgba(43,22,8,0.28)]"
+          className="absolute top-16 right-2 w-36 h-28 origin-[85%_45%] drop-shadow-[0_8px_12px_rgba(43,22,8,0.24)]"
           style={{
             transform: reducedMotion ? 'rotate(-36deg)' : 'rotate(-16deg)',
           }}
@@ -775,49 +775,76 @@ export function CoffeePour({
             className="w-full h-full overflow-visible"
           >
             <defs>
-              <linearGradient id="lamplit-pot-body" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="var(--cream)" />
-                <stop offset="55%" stopColor="var(--latte)" />
-                <stop offset="100%" stopColor="var(--oat)" />
+              <radialGradient id="lamplit-pot-body" cx="34%" cy="25%" r="75%">
+                <stop offset="0%" stopColor="#fff8ec" />
+                <stop offset="57%" stopColor="#ead5b7" />
+                <stop offset="84%" stopColor="#c69a71" />
+                <stop offset="100%" stopColor="#976240" />
+              </radialGradient>
+              <linearGradient id="lamplit-pot-trim" x1="18%" y1="0%" x2="64%" y2="100%">
+                <stop offset="0%" stopColor="#f9e6c9" />
+                <stop offset="50%" stopColor="#d8b18a" />
+                <stop offset="100%" stopColor="#a26d46" />
+              </linearGradient>
+              <linearGradient id="lamplit-pot-glaze" x1="0%" y1="0%" x2="100%" y2="65%">
+                <stop offset="0%" stopColor="#9b6246" />
+                <stop offset="45%" stopColor="#ac7452" />
+                <stop offset="100%" stopColor="#70442f" />
               </linearGradient>
             </defs>
 
-            {/* Exact spout opening anchor transformed by getScreenCTM */}
-            <circle ref={spoutAnchorRef} cx="14" cy="65" r="1" opacity="0" />
+            <g stroke="#744a33" strokeWidth="1.7" strokeLinejoin="round">
+              {/* Handle and spout sit behind the body at their joins. */}
+              <path
+                d="M 128 49 C 144 33 168 35 174 51 C 181 70 163 94 137 98 L 135 87
+                   C 154 83 167 66 164 55 C 161 46 147 47 136 59 Z"
+                fill="url(#lamplit-pot-trim)"
+              />
+              <path
+                d="M 11 57 C 21 54 30 55 37 65 C 43 74 48 75 59 67 L 62 93
+                   C 44 96 30 86 25 76 C 21 70 17 71 12 73 Z"
+                fill="url(#lamplit-pot-trim)"
+              />
+              <ellipse cx="14" cy="65" rx="5.5" ry="8.5" fill="#45291d" stroke="#bc8d65" transform="rotate(-19 14 65)" />
+              <circle ref={spoutAnchorRef} cx="14" cy="65" r="1" opacity="0" />
 
-            {/* Spout interior dark opening */}
-            <ellipse cx="14" cy="65" rx="6" ry="7" fill="var(--espresso-deep)" />
-
-            {/* Spout body + upper ceramic lip */}
-            <path
-              d="M 54 54 Q 26 50 10 60 Q 16 64 24 72 Q 36 78 48 82 Z"
-              fill="url(#lamplit-pot-body)"
-              stroke="var(--mocha)"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M 48 48 C 44 96 66 126 120 126 L 180 126 L 180 34 L 68 34 C 54 34 49 40 48 48 Z"
-              fill="url(#lamplit-pot-body)"
-              stroke="var(--mocha)"
-              strokeWidth="2.5"
-            />
-            <path
-              d="M 54 68 Q 112 72 180 68"
-              fill="none"
-              stroke="var(--caramel)"
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
-            <ellipse
-              cx="116"
-              cy="34"
-              rx="56"
-              ry="10"
-              fill="var(--mocha)"
-              stroke="var(--espresso)"
-              strokeWidth="2"
-            />
+              {/* Foot, glazed belly, and lid. */}
+              <path
+                d="M 67 108 H 127 L 124 118 C 113 125 80 125 70 118 Z"
+                fill="url(#lamplit-pot-trim)"
+              />
+              <path
+                d="M 71 42 C 56 49 46 61 46 79 C 46 104 66 117 95 118
+                   C 123 119 144 106 146 82 C 148 63 136 47 120 42 Z"
+                fill="url(#lamplit-pot-body)"
+              />
+              <path
+                d="M 48 92 C 74 106 120 108 144 92 C 141 102 133 109 123 113
+                   C 106 120 80 120 64 111 C 56 107 51 101 48 92 Z"
+                fill="url(#lamplit-pot-glaze)"
+                stroke="none"
+              />
+              <path
+                d="M 46 79 C 46 104 66 117 95 118 C 123 119 144 106 146 82"
+                fill="none"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 65 43 C 71 35 81 31 96 31 C 111 31 122 35 128 43
+                   C 127 53 66 53 65 43 Z"
+                fill="url(#lamplit-pot-trim)"
+              />
+              <path
+                d="M 89 31 C 89 29 91 28 90 26 C 85 21 89 16 96 16
+                   C 103 16 107 21 102 26 C 101 28 103 29 103 31 Q 96 35 89 31 Z"
+                fill="url(#lamplit-pot-trim)"
+              />
+            </g>
+            <g fill="none" strokeLinecap="round">
+              <path d="M 59 70 C 63 62 71 57 80 55" stroke="#fff9ef" strokeWidth="3" opacity="0.7" />
+              <path d="M 72 43 C 82 46 107 47 120 43" stroke="#fff1db" strokeWidth="1.4" opacity="0.85" />
+              <path d="M 53 96 C 76 108 118 109 139 96" stroke="#e6bd96" strokeWidth="1.2" opacity="0.75" />
+            </g>
           </svg>
         </div>
       )}

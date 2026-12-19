@@ -1,9 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RevealOnScroll } from '@/components/effects/RevealOnScroll';
+import { NotFoundPage } from '@/components/layout/NotFoundPage';
 import {
+  DASHBOARD_OVERVIEW_ID,
+  LIBRARY_SECTION_ID,
   useScrollSection,
   WORKSPACE_SECTIONS,
+  workspaceDestination,
   type WorkspaceSectionId,
 } from '@/components/layout/ScrollSectionContext';
 import { CommunityPage } from '@/features/community/CommunityPage';
@@ -28,68 +32,59 @@ export function ScrollWorkspacePage({
 }) {
   const location = useLocation();
   const { setActiveSection } = useScrollSection();
-  const hasInitialized = useRef(false);
+  const hashId = location.hash.slice(1);
+  const section = WORKSPACE_SECTIONS.find(({ id }) => id === hashId);
+  const isDashboardOverview = hashId === DASHBOARD_OVERVIEW_ID;
+  const unknownHash = Boolean(hashId && !section && !isDashboardOverview);
+  const activeTarget = section?.id ?? initialSection ?? 'dashboard';
+  const scrollTarget = isDashboardOverview ? DASHBOARD_OVERVIEW_ID : activeTarget;
 
-  // Restore saved scroll position when returning from a focus route (e.g. Reader / Room)
-  // OR scroll to the requested route/hash section on initial load.
-  useEffect(() => {
-    if (hasInitialized.current) return;
-    hasInitialized.current = true;
-
-    const hashId = location.hash.replace('#', '') as WorkspaceSectionId;
-    const validIds = new Set(WORKSPACE_SECTIONS.map((s) => s.id));
-    const targetId = validIds.has(hashId) ? hashId : initialSection;
-
-    if (targetId && targetId !== 'dashboard') {
-      setActiveSection(targetId);
-      const el = document.getElementById(targetId);
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'auto', block: 'start' });
-      }
+  useLayoutEffect(() => {
+    if (unknownHash) {
+      if (window.scrollY !== 0) window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
 
     const savedY = window.sessionStorage.getItem(SCROLL_STORAGE_KEY);
-    if (savedY) {
-      window.sessionStorage.removeItem(SCROLL_STORAGE_KEY);
-      const y = Number(savedY);
-      if (!Number.isNaN(y) && y > 0 && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: y, behavior: 'auto' });
-      }
+    window.sessionStorage.removeItem(SCROLL_STORAGE_KEY);
+    setActiveSection(activeTarget);
+
+    if (savedY && !hashId && !initialSection) {
+      window.scrollTo({ top: Number(savedY), behavior: 'instant' });
+    } else {
+      document.getElementById(scrollTarget)?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
     }
-  }, [initialSection, location.hash, setActiveSection]);
+  }, [activeTarget, hashId, initialSection, location.key, scrollTarget, setActiveSection, unknownHash]);
 
-  // Observe visible sections to highlight sticky top nav & keep URL hash in sync
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const elements = WORKSPACE_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => el !== null
-    );
-    if (elements.length === 0) return;
+    if (unknownHash) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+    const updateActiveSection = () => {
+      let active: WorkspaceSectionId = 'dashboard';
+      for (const { id } of WORKSPACE_SECTIONS) {
+        const element = document.getElementById(id);
+        if (!element) continue;
+        // The section's scroll margin accounts for the sticky navbar.
+        const scrollMargin = parseFloat(getComputedStyle(element).scrollMarginTop);
+        if (element.getBoundingClientRect().top <= scrollMargin + 1) active = id;
+      }
 
-        if (visible.length > 0) {
-          const id = visible[0].target.id as WorkspaceSectionId;
-          setActiveSection(id);
-          if (typeof window !== 'undefined' && window.location.hash !== `#${id}`) {
-            window.history.replaceState(null, '', `/#${id}`);
-          }
-        }
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
-    );
+      setActiveSection(active);
+      const hash = window.location.hash;
+      if (active === 'dashboard' && hash === `#${DASHBOARD_OVERVIEW_ID}`) return;
+      if (hash !== `#${active}`) {
+        window.history.replaceState(window.history.state, '', workspaceDestination(active));
+      }
+    };
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [setActiveSection]);
+    window.addEventListener('scroll', updateActiveSection, { passive: true });
+    return () => window.removeEventListener('scroll', updateActiveSection);
+  }, [setActiveSection, unknownHash]);
+
+  if (unknownHash) return <NotFoundPage />;
 
   return (
-    <div className="space-y-20 py-4 md:py-8">
+    <div className="space-y-12 py-4 sm:space-y-16 md:py-8">
       <section
         id="dashboard"
         data-section="dashboard"
@@ -101,8 +96,8 @@ export function ScrollWorkspacePage({
       </section>
 
       <section
-        id="library"
-        data-section="library"
+        id={LIBRARY_SECTION_ID}
+        data-section={LIBRARY_SECTION_ID}
         className="scroll-mt-24 bg-transparent py-4 border-t border-oat/50"
       >
         <RevealOnScroll>
