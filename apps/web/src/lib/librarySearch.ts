@@ -394,9 +394,9 @@ interface GoogleBooksApiResponse {
   }>;
 }
 
-async function fetchGoogleBooks(query: string, signal?: AbortSignal): Promise<LiveBookResult[]> {
+async function fetchGoogleBooks(query: string, signal?: AbortSignal): Promise<LiveBookResult[] | null> {
   if (Date.now() < googleBooksCooldownUntil) {
-    return [];
+    return null;
   }
   const url = withGoogleBooksKey(
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&country=IN&maxResults=20`
@@ -404,7 +404,7 @@ async function fetchGoogleBooks(query: string, signal?: AbortSignal): Promise<Li
   const res = await fetch(url, { signal });
   if (res.status === 429 || res.status === 403) {
     googleBooksCooldownUntil = Date.now() + 60_000;
-    return [];
+    return null;
   }
   if (!res.ok) throw new Error(`Google Books HTTP ${res.status}`);
   const data = (await res.json()) as GoogleBooksApiResponse;
@@ -610,40 +610,74 @@ async function fetchGutendex(query: string, signal?: AbortSignal): Promise<LiveB
   });
 }
 
-export async function searchBooksLive(
-  query: string,
-  signal?: AbortSignal
-): Promise<{ results: LiveBookResult[]; allFailed: boolean }> {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    return { results: [], allFailed: false };
+const SEARCH_PROVIDERS = {
+  'Google Books': fetchGoogleBooks,
+  'Open Library': fetchOpenLibrary,
+  Gutenberg: fetchGutendex,
+};
+type SearchProvider = keyof typeof SEARCH_PROVIDERS;
+const SEARCH_PROVIDER_NAMES = Object.keys(SEARCH_PROVIDERS) as SearchProvider[];
+export const MIN_LIBRARY_QUERY_LENGTH = 3;
+const PROVIDER_TIMEOUT_MS = 6_000;
+const SEARCH_CACHE_TTL_MS = 10 * 60_000;
+const SEARCH_CACHE_KEY = 'lamplit_library_search_v1';
+const SEARCH_CACHE_LIMIT = 60;
+
+interface ProviderCacheEntry {
+  savedAt: number;
+  results: LiveBookResult[];
+}
+
+const providerSearchCache = new Map<string, ProviderCacheEntry>();
+
+function readSessionSearchCache(): Record<string, ProviderCacheEntry> {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(SEARCH_CACHE_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function readProviderCache(key: string): ProviderCacheEntry | undefined {
+  const entry = providerSearchCache.get(key) ?? readSessionSearchCache()[key];
+  if (Array.isArray(entry?.results) && Date.now() - entry.savedAt < SEARCH_CACHE_TTL_MS) return entry;
+  return undefined;
+}
+
+function cacheProviderResults(key: string, results: LiveBookResult[]): void {
+  const entry = { savedAt: Date.now(), results };
+  providerSearchCache.delete(key);
+  providerSearchCache.set(key, entry);
+  if (providerSearchCache.size > SEARCH_CACHE_LIMIT) {
+    const oldest = providerSearchCache.keys().next();
+    if (!oldest.done) providerSearchCache.delete(oldest.value);
   }
 
-  const settled = await Promise.allSettled([
-    fetchGoogleBooks(trimmed, signal),
-    fetchOpenLibrary(trimmed, signal),
-    fetchGutendex(trimmed, signal),
-  ]);
-
-  if (signal?.aborted) {
-    throw new DOMException('Aborted', 'AbortError');
+  try {
+    const cache = { ...readSessionSearchCache(), [key]: entry };
+    const recent = Object.entries(cache)
+      .filter(([, cached]) => entry.savedAt - cached.savedAt < SEARCH_CACHE_TTL_MS)
+      .sort(([, a], [, b]) => b.savedAt - a.savedAt)
+      .slice(0, SEARCH_CACHE_LIMIT);
+    window.sessionStorage.setItem(SEARCH_CACHE_KEY, JSON.stringify(Object.fromEntries(recent)));
+  } catch {
+    // Search still works with the in-memory cache when storage is unavailable.
   }
+}
 
-  const combined: LiveBookResult[] = [];
-  let fulfilledCount = 0;
+export function normalizeLibraryQuery(query: string): string {
+  return query.trim().toLowerCase().replace(/\s+/g, ' ');
+}
 
-  for (const outcome of settled) {
-    if (outcome.status === 'fulfilled') {
-      fulfilledCount += 1;
-      combined.push(...outcome.value);
-    }
-  }
-
-  const terms = trimmed.toLowerCase().split(/\s+/);
-  const suggested = SUGGESTED_BOOKS.filter((book) => {
+function getSuggestedMatches(query: string): LiveBookResult[] {
+  const terms = query.split(' ');
+  return SUGGESTED_BOOKS.filter((book) => {
     const searchable = [book.title, ...book.authors, book.category, book.description].join(' ').toLowerCase();
-    return terms.every((term) => searchable.includes(term));
+    return terms.every((term) => searchable.includes(term)) && book.sources.some(getBookOfferUrl);
   });
+}
+
+function assembleSearchResults(suggested: LiveBookResult[], combined: LiveBookResult[]): LiveBookResult[] {
   const suggestedIds = new Set(suggested.map((book) => book.id));
   const suggestedTitles = new Set(suggested.map((book) => normalizeBookKey(book.title, book.authors[0])));
   const accessible = combined.filter((book) =>
@@ -654,10 +688,107 @@ export async function searchBooksLive(
     !suggestedTitles.has(normalizeBookKey(book.title, book.authors[0]))
   );
 
-  return {
-    results: [...suggested, ...mergeBookResults(accessible)],
-    allFailed: fulfilledCount === 0 && suggested.length === 0,
+  return [...suggested, ...mergeBookResults(accessible)];
+}
+
+function providerCacheKey(provider: SearchProvider, query: string): string {
+  return `${provider}:${query}`;
+}
+
+export function getInstantBookResults(query: string): LiveBookResult[] {
+  const normalized = normalizeLibraryQuery(query);
+  if (normalized.length < MIN_LIBRARY_QUERY_LENGTH) return [];
+  const cached = SEARCH_PROVIDER_NAMES.flatMap((provider) =>
+    readProviderCache(providerCacheKey(provider, normalized))?.results ?? []
+  );
+  return assembleSearchResults(getSuggestedMatches(normalized), cached);
+}
+
+async function fetchSearchProvider(provider: SearchProvider, query: string, signal?: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, PROVIDER_TIMEOUT_MS);
+  signal?.addEventListener('abort', abort, { once: true });
+  // End the whole request, including body parsing, even if fetch ignores the signal.
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+  });
+  try {
+    return await Promise.race([SEARCH_PROVIDERS[provider](query, controller.signal), aborted]);
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+export interface LiveBookSearchUpdate {
+  results: LiveBookResult[];
+  allFailed: boolean;
+  pendingProviders: SearchProvider[];
+  googleRateLimited: boolean;
+}
+
+export async function searchBooksLive(
+  query: string,
+  signal?: AbortSignal,
+  onUpdate?: (update: LiveBookSearchUpdate) => void
+): Promise<LiveBookSearchUpdate> {
+  signal?.throwIfAborted();
+  const normalized = normalizeLibraryQuery(query);
+  if (normalized.length < MIN_LIBRARY_QUERY_LENGTH) {
+    return { results: [], allFailed: false, pendingProviders: [], googleRateLimited: false };
+  }
+
+  const suggested = getSuggestedMatches(normalized);
+  const combined: LiveBookResult[] = [];
+  const pending = new Set<SearchProvider>();
+  let googleRateLimited = false;
+  let fulfilledCount = 0;
+
+  for (const provider of SEARCH_PROVIDER_NAMES) {
+    const cached = readProviderCache(providerCacheKey(provider, normalized));
+    if (cached) {
+      combined.push(...cached.results);
+      fulfilledCount += 1;
+    } else if (provider === 'Google Books' && Date.now() < googleBooksCooldownUntil) {
+      googleRateLimited = true;
+    } else {
+      pending.add(provider);
+    }
+  }
+
+  const publish = (): LiveBookSearchUpdate => {
+    const update = {
+      results: assembleSearchResults(suggested, combined),
+      allFailed: pending.size === 0 && fulfilledCount === 0 && suggested.length === 0,
+      pendingProviders: [...pending],
+      googleRateLimited,
+    };
+    if (!signal?.aborted) onUpdate?.(update);
+    return update;
   };
+
+  let latest = publish();
+  await Promise.all([...pending].map(async (provider) => {
+    if (signal?.aborted) return;
+    try {
+      const results = await fetchSearchProvider(provider, normalized, signal);
+      if (signal?.aborted) return;
+      if (results === null) {
+        googleRateLimited = true;
+      } else {
+        fulfilledCount += 1;
+        cacheProviderResults(providerCacheKey(provider, normalized), results);
+        combined.push(...results);
+      }
+    } catch {
+      // Failed or timed-out providers leave the other results available.
+    }
+    pending.delete(provider);
+    if (!signal?.aborted) latest = publish();
+  }));
+  signal?.throwIfAborted();
+  return latest;
 }
 
 const ENRICHMENT_CACHE_KEY = 'lamplit_book_enrichment_v2';
