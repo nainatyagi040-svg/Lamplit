@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { pickRandomQuote } from '@/data/quotes';
+import { useEffect, useRef, useState } from 'react';
+import { getPageQuote } from '@/data/quotes';
 import { cn } from '@/lib/utils';
 
 export function FooterQuote() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const quote = useMemo(() => pickRandomQuote(), []);
+  const [quote] = useState(getPageQuote);
   const [revealed, setRevealed] = useState(() => {
     if (typeof window === 'undefined') return true;
     if (typeof IntersectionObserver === 'undefined') return true;

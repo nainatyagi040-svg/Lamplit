@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { StrictMode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BackgroundAudioPlayer,
   dispatchRoomAudioMode,
@@ -12,7 +13,7 @@ import {
   easeOutCubic,
 } from '@/components/effects/CoffeePour';
 import { FooterQuote } from '@/components/layout/FooterQuote';
-import { FOOTER_QUOTES, pickRandomQuote } from '@/data/quotes';
+import { FOOTER_QUOTES } from '@/data/quotes';
 import { BookCover, resolveBookCoverUrl } from '@/features/library/BookCover';
 import { BookFlipReader } from '@/features/library/BookFlipReader';
 import { paginateChapters } from '@/features/library/pagination';
@@ -50,15 +51,66 @@ describe('Scroll-First UI, CoffeePour Full Fill, Calligraphy Quotes & Book Flip 
     expect(screen.getByTestId('coffee-pour-simplified')).toBeInTheDocument();
   });
 
-  it('picks from the exact 10 footer quotes without repeating back-to-back', () => {
-    expect(FOOTER_QUOTES).toHaveLength(10);
-    const first = pickRandomQuote();
-    const second = pickRandomQuote();
-    expect(FOOTER_QUOTES.some((q) => q.text === first.text && q.author === first.author)).toBe(true);
-    expect(second.text).not.toBe(first.text);
+  it('picks a different short quote index across page loads even with the same random value', async () => {
+    expect(FOOTER_QUOTES).toHaveLength(30);
+    expect(FOOTER_QUOTES.every(({ text, author }) => text.length <= 100 && author.trim())).toBe(true);
+    const key = 'lamplit_last_quote_idx';
+    let storedIndex: string | null = null;
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => storedIndex);
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation((_, value) => { storedIndex = value; });
 
-    render(<FooterQuote />);
-    expect(screen.getByTestId('footer-quote')).toBeInTheDocument();
+    try {
+      vi.resetModules();
+      const firstLoad = await import('@/data/quotes');
+      expect(firstLoad.pickRandomQuote()).toEqual(FOOTER_QUOTES[0]);
+      expect(write).toHaveBeenLastCalledWith(key, '0');
+
+      vi.resetModules();
+      const secondLoad = await import('@/data/quotes');
+      expect(secondLoad.pickRandomQuote()).toEqual(FOOTER_QUOTES[1]);
+      expect(write).toHaveBeenLastCalledWith(key, '1');
+      expect(read).toHaveBeenCalledWith(key);
+    } finally {
+      random.mockRestore();
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
+
+  it('picks safely when accessing localStorage throws', async () => {
+    const storage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage blocked', 'SecurityError');
+    });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      vi.resetModules();
+      const { pickRandomQuote } = await import('@/data/quotes');
+      expect(pickRandomQuote()).toEqual(FOOTER_QUOTES[0]);
+      expect(pickRandomQuote()).toEqual(FOOTER_QUOTES[1]);
+    } finally {
+      storage.mockRestore();
+      random.mockRestore();
+    }
+  });
+
+  it('renders the same quote that was saved by the first StrictMode render', () => {
+    const key = 'lamplit_last_quote_idx';
+    localStorage.setItem(key, '0');
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const { unmount } = render(<StrictMode><FooterQuote /></StrictMode>);
+      expect(screen.getByTestId('footer-quote')).toHaveTextContent(FOOTER_QUOTES[1].text);
+      unmount();
+      render(<StrictMode><FooterQuote /></StrictMode>);
+      expect(screen.getByTestId('footer-quote')).toHaveTextContent(FOOTER_QUOTES[1].text);
+      expect(write.mock.calls.filter(([storageKey]) => storageKey === key)).toEqual([[key, '1']]);
+    } finally {
+      write.mockRestore();
+      random.mockRestore();
+      localStorage.removeItem(key);
+    }
   });
 
   it('renders real Gutenberg/OpenLibrary cover images and falls back on error', () => {
