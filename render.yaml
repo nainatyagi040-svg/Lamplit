@@ -3,7 +3,8 @@ services:
     name: lamplit-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build --workspace=apps/api
+    autoDeploy: true
+    buildCommand: if [ -f package-lock.json ]; then npm ci; else npm install; fi && npm run build --workspace=apps/api
     startCommand: npm run start --workspace=apps/api
     healthCheckPath: /api/v1/health
     envVars:

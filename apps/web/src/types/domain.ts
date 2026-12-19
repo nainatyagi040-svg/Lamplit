@@ -67,9 +67,14 @@ export interface Book {
   isbn?: string | null;
   contentText: string;
   chapters: BookChapter[];
-  pageCount: number;
+  publicationYear?: number | null;
+  genre?: string;
   keywords: string[];
   sourceUrl: string | null;
+  externalId?: string | null;
+  availability?: string | null;
+  readLink?: string | null;
+  buyLink?: string | null;
   license: string;
   isStudentResource: boolean;
   createdAt: string;

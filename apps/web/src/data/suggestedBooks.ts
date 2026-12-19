@@ -1,49 +1,61 @@
-export type SuggestedCategory =
-  | 'Student Essentials'
-  | 'Self-Growth'
-  | 'Tech & Coding'
-  | 'Classics'
-  | 'Indian Authors';
+import type { BookSourceOffer, LiveBookResult } from '@/lib/librarySearch';
 
-export interface SuggestedBookSeed {
-  title: string;
-  author: string;
-  isbn?: string;
-  category: SuggestedCategory;
-}
-
-export const SUGGESTED_CATEGORIES: SuggestedCategory[] = [
+export const SUGGESTED_CATEGORIES = [
   'Student Essentials',
-  'Self-Growth',
   'Tech & Coding',
   'Classics',
   'Indian Authors',
-];
+] as const;
 
-export const SUGGESTED_BOOKS: SuggestedBookSeed[] = [
-  // Student Essentials
-  { title: 'Thinking, Fast and Slow', author: 'Daniel Kahneman', isbn: '9780374533557', category: 'Student Essentials' },
-  { title: 'Deep Work', author: 'Cal Newport', isbn: '9781455586691', category: 'Student Essentials' },
-  { title: 'Rich Dad Poor Dad', author: 'Robert T. Kiyosaki', isbn: '9781612680194', category: 'Student Essentials' },
+function readingEdition(
+  id: string,
+  title: string,
+  author: string,
+  description: string,
+  category: (typeof SUGGESTED_CATEGORIES)[number],
+  provider: BookSourceOffer['provider'],
+  readLink: string,
+  coverUrl: string | null = null
+): LiveBookResult {
+  return {
+    id,
+    title,
+    authors: [author],
+    description,
+    category,
+    coverUrl,
+    isbn: null,
+    availability: 'free',
+    freeSourceName: provider,
+    readLink,
+    sources: [{ provider, availability: 'free', label: 'Full text', readLink }],
+  };
+}
 
-  // Self-Growth
-  { title: 'Atomic Habits', author: 'James Clear', isbn: '9780735211292', category: 'Self-Growth' },
-  { title: 'Ikigai', author: 'Héctor García', isbn: '9780143130727', category: 'Self-Growth' },
-  { title: 'The Alchemist', author: 'Paulo Coelho', isbn: '9780062315007', category: 'Self-Growth' },
-  { title: 'The Psychology of Money', author: 'Morgan Housel', isbn: '9780857197689', category: 'Self-Growth' },
+function gutenbergEdition(
+  id: number,
+  title: string,
+  author: string,
+  description: string,
+  category: 'Classics' | 'Indian Authors' = 'Classics'
+): LiveBookResult {
+  const edition = `https://www.gutenberg.org/cache/epub/${id}/pg${id}`;
+  return readingEdition(
+    `gutenberg:${id}`, title, author, description, category,
+    'Project Gutenberg', `${edition}-images.html`, `${edition}.cover.medium.jpg`
+  );
+}
 
-  // Tech & Coding
-  { title: 'Clean Code', author: 'Robert C. Martin', isbn: '9780132350884', category: 'Tech & Coding' },
-  { title: 'Introduction to Algorithms', author: 'Thomas H. Cormen', isbn: '9780262046305', category: 'Tech & Coding' },
-  { title: 'Cracking the Coding Interview', author: 'Gayle Laakmann McDowell', isbn: '9780984782857', category: 'Tech & Coding' },
-
-  // Classics
-  { title: 'Pride and Prejudice', author: 'Jane Austen', isbn: '9780141439518', category: 'Classics' },
-  { title: 'Meditations', author: 'Marcus Aurelius', isbn: '9780140449334', category: 'Classics' },
-  { title: 'The Art of War', author: 'Sun Tzu', isbn: '9781590302255', category: 'Classics' },
-  { title: 'Frankenstein', author: 'Mary Wollstonecraft Shelley', isbn: '9780141439471', category: 'Classics' },
-  { title: "Alice's Adventures in Wonderland", author: 'Lewis Carroll', isbn: '9780141439761', category: 'Classics' },
-
-  // Indian Authors
-  { title: 'Wings of Fire', author: 'A.P.J. Abdul Kalam', isbn: '9788173711466', category: 'Indian Authors' },
+export const SUGGESTED_BOOKS = [
+  readingEdition(
+    'openstax:college-success', 'College Success', 'Amy Baldwin',
+    'A guide to college study habits, time management, and campus resources.',
+    'Student Essentials', 'OpenStax', 'https://openstax.org/books/college-success/pages/preface'
+  ),
+  readingEdition(
+    'greenteapress:think-python-3e', 'Think Python, 3rd edition', 'Allen B. Downey',
+    'An introduction to Python with exercises and runnable notebooks.',
+    'Tech & Coding', 'Green Tea Press', 'https://allendowney.github.io/ThinkPython/'
+  ),
+  gutenbergEdition(7164, 'Gitanjali', 'Rabindranath Tagore', 'A collection of devotional poems translated into English by Tagore.', 'Indian Authors'),
 ];

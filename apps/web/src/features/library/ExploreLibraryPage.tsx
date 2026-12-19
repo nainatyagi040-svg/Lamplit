@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom';
+import type { Book } from '@/types/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Check, ExternalLink, Info, RefreshCw, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookmarkPlus, Check, ExternalLink, Info, RefreshCw, Search, X } from 'lucide-react';
+import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,15 +27,12 @@ import { SUGGESTED_BOOKS, SUGGESTED_CATEGORIES } from '@/data/suggestedBooks';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getDataClient } from '@/lib/data';
 import {
-  buildStoreSearchLinks,
   enrichBookMetadata,
   formatBookPrice,
+  getBookOfferUrl,
   getCachedBookEnrichment,
   isTrulyFreeBook,
-  readSuggestedCache,
-  resolveSuggestedBook,
   searchBooksLive,
-  writeSuggestedCache,
   type LiveBookResult,
 } from '@/lib/librarySearch';
 import { BookCover } from './BookCover';
@@ -94,7 +94,7 @@ function filterAndSortBooks(
 
 function SkeletonBookCard() {
   return (
-    <Card className="flex flex-col animate-pulse">
+    <Card aria-hidden="true" className="flex flex-col motion-safe:animate-pulse">
       <CardHeader className="pb-3">
         <div className="flex gap-4">
           <div className="w-20 aspect-[2/3] rounded-[6px] bg-oat/40 shrink-0" />
@@ -134,35 +134,28 @@ function AvailabilityBadge({ book }: { book: LiveBookResult }) {
     );
   }
   const formattedPrice = formatBookPrice(book.priceAmount, book.priceCurrency);
-  if (book.availability === 'paid' && formattedPrice) {
+  if (book.availability === 'paid') {
     return (
       <Badge className="border-transparent bg-amber-100 text-amber-950 dark:bg-amber-900/60 dark:text-amber-100 text-[11px]">
-        {formattedPrice}
-      </Badge>
-    );
-  }
-  if (book.previewLink) {
-    return (
-      <Badge variant="outline" className="text-[11px]">
-        Preview
+        {formattedPrice ?? 'Paid ebook'}
       </Badge>
     );
   }
   return null;
 }
 
-function getPrimaryAction(book: LiveBookResult): { label: string; url?: string } {
-  if (isTrulyFreeBook(book) && book.readLink) {
-    return { label: 'Read free', url: book.readLink };
-  }
-  if (book.availability === 'borrow') {
-    const borrowUrl = book.readLink ?? book.previewLink;
-    if (borrowUrl) return { label: 'Borrow free', url: borrowUrl };
-  }
-  if (book.previewLink) {
-    return { label: 'Preview', url: book.previewLink };
-  }
-  return { label: 'Where to buy' };
+function getOfferLabel(availability: LiveBookResult['availability']): string {
+  if (availability === 'free') return 'Read free';
+  if (availability === 'borrow') return 'Borrow free';
+  return 'Buy ebook';
+}
+
+function getPrimaryAction(book: LiveBookResult) {
+  const actions = book.sources.flatMap((source) => {
+    const url = getBookOfferUrl(source);
+    return url ? [{ label: getOfferLabel(source.availability), url, availability: source.availability }] : [];
+  });
+  return actions.find((action) => action.availability === book.availability) ?? actions[0];
 }
 
 function applyCachedEnrichment(book: LiveBookResult, patch?: { coverUrl?: string | null; description?: string | null }): LiveBookResult {
@@ -260,7 +253,7 @@ function LibraryBookCard({ book, onSelect }: LibraryBookCardProps) {
   }`;
 
   return (
-    <Card ref={cardRef} className="flex flex-col">
+    <Card ref={cardRef} className="flex flex-col motion-safe:transition-shadow hover:shadow-md focus-within:shadow-md">
       <CardHeader className="pb-3">
         <div className="flex gap-4">
           <BookCover
@@ -306,21 +299,12 @@ function LibraryBookCard({ book, onSelect }: LibraryBookCardProps) {
         >
           Details
         </Button>
-        {primary.url ? (
+        {primary && (
           <Button asChild size="sm" className="flex-1">
             <a href={primary.url} target="_blank" rel="noopener noreferrer">
               <span>{primary.label}</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            className="flex-1"
-            onClick={() => onSelect(effectiveBook)}
-          >
-            {primary.label}
           </Button>
         )}
       </CardFooter>
@@ -338,69 +322,32 @@ export function ExploreLibraryPage() {
   const [filter, setFilter] = useState<PriceFilter>('all');
   const [sort, setSort] = useState<SortOption>('free_first');
 
-  const [suggestedBooks, setSuggestedBooks] = useState<LiveBookResult[]>(
-    () => readSuggestedCache() ?? []
-  );
-  const [loadingSuggested, setLoadingSuggested] = useState(
-    () => (readSuggestedCache() ?? []).length === 0
-  );
-
   const [searchResults, setSearchResults] = useState<LiveBookResult[]>([]);
+  const [completedQuery, setCompletedQuery] = useState('');
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [retryCounter, setRetryCounter] = useState(0);
 
   const [selectedBook, setSelectedBook] = useState<LiveBookResult | null>(null);
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const query = searchInput.trim();
 
   // Debounce search query (400ms)
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
+      setDebouncedQuery(query);
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  // Resolve curated suggested books at runtime (cached 24h in localStorage)
-  useEffect(() => {
-    if (suggestedBooks.length > 0) {
-      setLoadingSuggested(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    let active = true;
-    setLoadingSuggested(true);
-
-    Promise.allSettled(
-      SUGGESTED_BOOKS.map((seed) => resolveSuggestedBook(seed, controller.signal))
-    )
-      .then((outcomes) => {
-        if (!active) return;
-        const resolved = outcomes
-          .filter((o): o is PromiseFulfilledResult<LiveBookResult> => o.status === 'fulfilled')
-          .map((o) => o.value);
-        setSuggestedBooks(resolved);
-        writeSuggestedCache(resolved);
-        setLoadingSuggested(false);
-      })
-      .catch(() => {
-        if (active) setLoadingSuggested(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [suggestedBooks.length]);
+  }, [query]);
 
   // Live parallel search across Google Books, Open Library, and Gutendex with AbortController
   const runSearch = useCallback(async (query: string) => {
     searchAbortRef.current?.abort();
     if (!query) {
       setSearchResults([]);
+      setCompletedQuery('');
       setSearchError(null);
       setLoadingSearch(false);
       return;
@@ -426,6 +373,7 @@ export function ExploreLibraryPage() {
       setSearchResults([]);
     } finally {
       if (!controller.signal.aborted) {
+        setCompletedQuery(query);
         setLoadingSearch(false);
       }
     }
@@ -451,32 +399,25 @@ export function ExploreLibraryPage() {
     return () => controller.abort();
   }, [selectedBook]);
 
-  const addToShelfMutation = useMutation({
-    mutationFn: (book: LiveBookResult) => {
-      const bestSource =
-        book.readLink ?? book.previewLink ?? book.buyLink ?? null;
-      return dataClient.saveExternalBookToShelf(profile!.id, {
-        externalId: book.id,
-        title: book.title,
-        authors: book.authors,
-        description: book.description,
-        coverUrl: book.coverUrl,
-        isbn: book.isbn,
-        sourceUrl: bestSource,
-        readLink: book.readLink,
-        previewLink: book.previewLink,
-        buyLink: book.buyLink,
-        priceAmount: book.priceAmount,
-        priceCurrency: book.priceCurrency,
-        availability: book.availability,
-      });
-    },
-    onSuccess: (_data, book) => {
-      setSavedIds((prev) => ({ ...prev, [book.id]: true }));
-      void queryClient.invalidateQueries({ queryKey: ['userBooks', profile?.id] });
-      void queryClient.invalidateQueries({ queryKey: ['books'] });
-    },
+  const { data: catalogue = [], isError: catalogueError } = useQuery({
+    queryKey: ['books', 'catalogue'],
+    queryFn: () => dataClient.listBooks(),
   });
+  const { data: shelf = [] } = useQuery({
+    queryKey: ['userBooks', profile?.id],
+    queryFn: () => dataClient.getUserBooks(profile!.id),
+    enabled: Boolean(profile),
+  });
+  const addToShelfMutation = useMutation({
+    mutationFn: (book: Book) =>
+      dataClient.upsertUserBook(profile!.id, book.id, { status: 'want_to_read' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['userBooks', profile?.id] }),
+  });
+  const search = query.toLowerCase();
+  const catalogueMatches = catalogue.filter((book) =>
+    [book.title, book.author, book.genre, ...book.keywords]
+      .some((field) => field?.toLowerCase().includes(search))
+  );
 
   const visibleSearchResults = useMemo(
     () => filterAndSortBooks(searchResults, filter, sort),
@@ -484,28 +425,27 @@ export function ExploreLibraryPage() {
   );
 
   const visibleSuggested = useMemo(
-    () => filterAndSortBooks(suggestedBooks, filter, sort),
-    [suggestedBooks, filter, sort]
+    () => filterAndSortBooks(SUGGESTED_BOOKS, filter, sort),
+    [filter, sort]
   );
 
-  const isSearching = Boolean(debouncedQuery);
+  const isSearching = Boolean(query);
+  const searchPending = isSearching && (loadingSearch || query !== completedQuery);
+  const onlineResultsCount = visibleSearchResults.length;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
+      <div className="lamplit-section-heading">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Explore Library</h2>
           <p className="text-sm text-muted-foreground">
-            Search any book. See where to read it free or what it costs.
-          </p>
-          <p className="font-cursive font-medium text-lg text-mocha dark:text-[#f3e9dc] mt-0.5">
-            Brew a cup, find your next chapter.
+            Find recommended books and full editions you can read, borrow, or buy.
           </p>
         </div>
       </div>
 
       {/* Live Search + Filter Chips + Sort */}
-      <div className="space-y-3">
+      <div className="space-y-3 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] p-3 shadow-espresso sm:p-4" role="search" aria-label="Library catalogue">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search
@@ -513,12 +453,28 @@ export function ExploreLibraryPage() {
               aria-hidden="true"
             />
             <Input
+              ref={searchInputRef}
               aria-label="Search library"
-              placeholder="Search by title, author, keyword, or ISBN..."
+              placeholder="Title, author, keyword, or ISBN"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9"
+              className="h-11 pl-9 pr-12"
             />
+            {searchInput && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2"
+                aria-label="Clear library search"
+                onClick={() => {
+                  setSearchInput('');
+                  searchInputRef.current?.focus();
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
           </div>
 
           <div className="sm:w-52">
@@ -529,7 +485,7 @@ export function ExploreLibraryPage() {
               id="library-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortOption)}
-              className="flex h-9 w-full rounded-md border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-3 py-1 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground shadow-sm sm:text-sm"
             >
               <option value="free_first">Sort: Free first</option>
               <option value="price_asc">Sort: Price low to high</option>
@@ -551,6 +507,7 @@ export function ExploreLibraryPage() {
               type="button"
               size="sm"
               variant={filter === val ? 'default' : 'outline'}
+              aria-pressed={filter === val}
               onClick={() => setFilter(val)}
             >
               {label}
@@ -560,12 +517,58 @@ export function ExploreLibraryPage() {
       </div>
 
       {/* Results Area */}
-      {isSearching ? (
-        loadingSearch ? (
+      <p role="status" className="sr-only">
+        {searchPending
+          ? 'Searching online editions.'
+          : isSearching && !searchError
+            ? `${onlineResultsCount} online ${onlineResultsCount === 1 ? 'edition' : 'editions'} found.`
+            : ''}
+      </p>
+      {catalogueError && <p role="alert">The full-text catalogue could not be loaded.</p>}
+      {catalogueMatches.length > 0 && (
+        <section className="space-y-4">
+          <h3 className="text-xl font-semibold">Read on Lamplit</h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <SkeletonBookCard key={idx} />
-            ))}
+            {catalogueMatches.map((book) => {
+              const saved = shelf.some((entry) => entry.bookId === book.id);
+              return (
+                <Card key={book.id} className="flex flex-col motion-safe:transition-shadow hover:shadow-md focus-within:shadow-md">
+                  <CardHeader>
+                    <Link to={`/library/${book.id}`} onClick={saveWorkspaceScrollPosition} className="group block rounded-lg">
+                      <div className="grid place-items-center rounded-lg bg-secondary/65 px-4 py-5">
+                        <BookCover title={book.title} author={book.author} coverUrl={book.coverUrl} genre={book.genre} className="max-w-36" />
+                      </div>
+                      <CardTitle className="mt-3 group-hover:underline group-hover:underline-offset-4">{book.title}</CardTitle>
+                    </Link>
+                    <CardDescription>{book.author}</CardDescription>
+                  </CardHeader>
+                  {profile && (
+                    <CardFooter className="mt-auto flex flex-col items-start gap-2">
+                      <Button disabled={saved || addToShelfMutation.isPending} onClick={() => addToShelfMutation.mutate(book)}>
+                        {saved ? <Check aria-hidden="true" /> : <BookmarkPlus aria-hidden="true" />}
+                        {saved ? 'Added to My Books' : 'Add to My Books'}
+                      </Button>
+                      {addToShelfMutation.isError && addToShelfMutation.variables?.id === book.id && (
+                        <p role="alert" className="text-sm text-destructive">Couldn’t add this book. Please try again.</p>
+                      )}
+                    </CardFooter>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {isSearching ? (
+        searchPending ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">Searching online editions…</p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <SkeletonBookCard key={idx} />
+              ))}
+            </div>
           </div>
         ) : searchError ? (
           <Alert variant="destructive">
@@ -584,35 +587,43 @@ export function ExploreLibraryPage() {
           </Alert>
         ) : visibleSearchResults.length === 0 ? (
           <Card>
-            <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              No books matched "{debouncedQuery}" with the active filter. Try broadening your search.
+            <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+              <p>No online editions matched “{query}”{filter !== 'all' ? ' with these filters' : ''}.</p>
+              {filter === 'all' ? (
+                <p>Try a different title, author, or ISBN.</p>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={() => setFilter('all')}>
+                  Clear availability filter
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleSearchResults.map((book, idx) => (
-              <LibraryBookCard
-                key={`${book.id}-${idx}`}
-                book={book}
-                onSelect={setSelectedBook}
-              />
-            ))}
-          </div>
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h3 className="text-xl font-semibold">Online Editions</h3>
+              <p className="text-sm text-muted-foreground">{onlineResultsCount} found</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleSearchResults.map((book, idx) => (
+                <LibraryBookCard
+                  key={`${book.id}-${idx}`}
+                  book={book}
+                  onSelect={setSelectedBook}
+                />
+              ))}
+            </div>
+          </section>
         )
-      ) : loadingSuggested ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <SkeletonBookCard key={idx} />
-          ))}
-        </div>
       ) : (
         <div className="space-y-8">
+          <h3 className="text-xl font-semibold">Suggested Reading</h3>
           {SUGGESTED_CATEGORIES.map((category) => {
             const group = visibleSuggested.filter((b) => b.category === category);
             if (group.length === 0) return null;
             return (
               <div key={category} className="space-y-3">
-                <h3 className="text-lg font-semibold">{category}</h3>
+                <h4 className="font-serif text-lg font-semibold">{category}</h4>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {group.map((book, idx) => (
                     <LibraryBookCard
@@ -633,14 +644,9 @@ export function ExploreLibraryPage() {
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {selectedBook && (() => {
             const modalBook = applyCachedEnrichment(selectedBook);
-            const { amazonUrl, flipkartUrl } = buildStoreSearchLinks(
-              modalBook.title,
-              modalBook.authors[0] ?? ''
+            const hasBorrowSource = modalBook.sources.some((s) =>
+              s.availability === 'borrow' && getBookOfferUrl(s)
             );
-            const isSaved = Boolean(savedIds[modalBook.id]);
-            const hasBorrowSource =
-              modalBook.availability === 'borrow' ||
-              modalBook.sources.some((s) => s.availability === 'borrow');
 
             return (
               <>
@@ -684,107 +690,37 @@ export function ExploreLibraryPage() {
                       </div>
                     )}
 
-                    {profile && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={isSaved ? 'secondary' : 'default'}
-                        disabled={addToShelfMutation.isPending}
-                        onClick={() => addToShelfMutation.mutate(modalBook)}
-                      >
-                        {isSaved ? (
-                          <>
-                            <Check className="h-4 w-4" aria-hidden="true" />
-                            <span>Added to My Books</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-                            <span>Add to My Books</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
                   </div>
                 </div>
 
-                {/* All Merged Sources */}
                 <div className="space-y-2 border-t pt-4">
-                  <h4 className="text-sm font-semibold">Available Reading Sources</h4>
-                  {modalBook.sources.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      No direct online reading links returned for this query.
-                    </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {modalBook.sources.map((src, idx) => {
-                        const targetUrl = src.readLink ?? src.previewLink ?? src.buyLink;
-                        return (
-                          <li
-                            key={`${src.provider}-${idx}`}
-                            className="flex items-center justify-between rounded-md border border-[color:var(--surface-border)] px-3 py-2 text-sm"
-                          >
-                            <div>
-                              <span className="font-medium">{src.provider}</span>
-                              <span className="text-xs text-muted-foreground ml-2">
-                                {src.label}
-                              </span>
-                            </div>
-                            {targetUrl && (
-                              <a
-                                href={targetUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                              >
-                                <span>
-                                  {src.availability === 'free'
-                                    ? 'Read free'
-                                    : src.availability === 'borrow'
-                                      ? 'Borrow free'
-                                      : src.buyLink
-                                        ? 'Buy'
-                                        : 'Preview'}
-                                </span>
-                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                              </a>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                {/* Where to Buy Links (Amazon.in / Flipkart / Google Books) */}
-                <div className="space-y-2 border-t pt-4">
-                  <h4 className="text-sm font-semibold">Where to Buy</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {modalBook.buyLink && (
-                      <Button asChild size="sm" variant="outline">
-                        <a
-                          href={modalBook.buyLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                  <h4 className="text-sm font-semibold">Reading Sources</h4>
+                  <ul className="space-y-2">
+                    {modalBook.sources.map((source) => {
+                      const url = getBookOfferUrl(source);
+                      if (!url) return null;
+                      return (
+                        <li
+                          key={`${source.provider}-${url}`}
+                          className="flex items-center justify-between rounded-md border border-[color:var(--surface-border)] px-3 py-2 text-sm"
                         >
-                          <span>Google Books Store</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                      </Button>
-                    )}
-                    <Button asChild size="sm" variant="outline">
-                      <a href={amazonUrl} target="_blank" rel="noopener noreferrer">
-                        <span>Check price on Amazon.in</span>
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
-                    </Button>
-                    <Button asChild size="sm" variant="outline">
-                      <a href={flipkartUrl} target="_blank" rel="noopener noreferrer">
-                        <span>Check price on Flipkart</span>
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
-                    </Button>
-                  </div>
+                          <div>
+                            <span className="font-medium">{source.provider}</span>
+                            <span className="ml-2 text-xs text-muted-foreground">{source.label}</span>
+                          </div>
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            {getOfferLabel(source.availability)}
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               </>
             );

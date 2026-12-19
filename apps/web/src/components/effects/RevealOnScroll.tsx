@@ -29,7 +29,7 @@ export function RevealOnScroll({
           }
         }
       },
-      { threshold: 0.06 }
+      { threshold: 0 }
     );
 
     observer.observe(ref.current);

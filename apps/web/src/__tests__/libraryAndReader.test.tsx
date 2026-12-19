@@ -1,9 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { MockDataAdapter } from '@/lib/data/mockAdapter';
-import { DEMO_ALICE_ID, DEMO_BOB_ID } from '@/lib/data/seedData';
+import { DEMO_ADMIN_ID, DEMO_ALICE_ID, DEMO_BOB_ID } from '@/lib/data/seedData';
 import {
   formatBookPrice,
   isTrulyFreeBook,
@@ -12,10 +12,26 @@ import {
   searchBooksLive,
 } from '@/lib/librarySearch';
 
+function importTestBook(client: MockDataAdapter) {
+  return client.importBook(DEMO_ADMIN_ID, {
+    title: 'Test Catalogue Novel',
+    author: 'Example Author',
+    description: 'Reader integration test.',
+    categorySlug: 'classics',
+    sourceUrl: null,
+    license: 'Public Domain',
+    isStudentResource: false,
+    contentText: Array.from({ length: 5 }, (_, index) =>
+      `Chapter ${index + 1}\n${'Test paragraph for reader verification. '.repeat(800)}`
+    ).join('\n'),
+  });
+}
+
 describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshelf', () => {
   it('enforces private notes per user and merges multi-API book results by ISBN/title', async () => {
     const client = new MockDataAdapter({ isolatedSession: true });
-    const books = await client.listBooks({ search: 'Frankenstein' });
+    await importTestBook(client);
+    const books = await client.listBooks({ search: 'Test Catalogue Novel' });
     expect(books).toHaveLength(1);
 
     // Alice saves a private note; Bob must NOT see it
@@ -33,7 +49,7 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
     const merged = mergeBookResults([
       {
         id: 'gb:1',
-        title: 'Pride and Prejudice',
+        title: 'Example Regency Novel',
         authors: ['Jane Austen'],
         description: 'A novel of manners.',
         category: 'Classics',
@@ -46,7 +62,7 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
       },
       {
         id: 'ol:1',
-        title: 'Pride and Prejudice',
+        title: 'Example Regency Novel',
         authors: ['Jane Austen'],
         description: '',
         category: 'Open Library',
@@ -129,52 +145,124 @@ describe('Phase 2 & Part 4 Digital Library: Live Search, Merge, Reader & Bookshe
     expect(results.some((r) => r.title === 'The Art of War')).toBe(true);
   });
 
-  it('renders live Explore Library search, opens Details, adds to My Books, and uses Flip Reader', async () => {
-    window.history.pushState({}, '', '/library');
-    render(<App />);
+  it('starts with an empty shelf and adds a full-text book from Explore', async () => {
+    const client = new MockDataAdapter({ isolatedSession: true });
+    const book = await importTestBook(client);
+    const [stub] = (await client.listCategories()).filter((category) => category.slug === 'philosophy');
+    expect(await client.listBooks({ categorySlug: stub.slug })).toEqual([]);
+    expect(await client.getUserBooks(DEMO_ALICE_ID)).toEqual([]);
 
+    window.history.pushState({}, '', '/my-books');
+    const scrolledTo = vi.fn(function (this: HTMLElement) {
+      return this.id;
+    });
+    const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrolledTo });
+    try {
+      await verifyBookshelfNavigation(book.id, book.title, scrolledTo);
+    } finally {
+      if (originalScroll) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScroll);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    }
+  });
+
+  async function verifyBookshelfNavigation(bookId: string, title: string, scrolledTo: ReturnType<typeof vi.fn>) {
+    render(<App />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /Alice \(Reader\)/i }));
     await user.click(screen.getByRole('button', { name: /Sign In/i }));
 
-    expect(await screen.findByRole('heading', { name: /Explore Library/i })).toBeInTheDocument();
-    const librarySection = document.getElementById('library')!;
-    expect(
-      within(librarySection).getByText(/Search any book\. See where to read it free or what it costs\./i)
-    ).toBeInTheDocument();
+    const nav = within(await screen.findByRole('navigation', { name: 'Main navigation' }));
+    const explore = nav.getByRole('link', { name: 'Explore Library' });
+    const myBooks = nav.getByRole('link', { name: 'My Books' });
+    expect(myBooks).toHaveAttribute('aria-current', 'page');
+    for (const input of ['click', '{Enter}', ' ', 'touch']) {
+      const browse = await screen.findByRole('button', { name: 'Browse Library' });
+      if (input === 'click') {
+        await user.click(browse);
+      } else if (input === 'touch') {
+        await user.pointer({ keys: '[TouchA]', target: browse });
+      } else {
+        browse.focus();
+        await user.keyboard(input);
+      }
+      expect(window.location.pathname + window.location.hash).toBe(explore.getAttribute('href'));
+      expect(explore).toHaveAttribute('aria-current', 'page');
+      expect(scrolledTo).toHaveLastReturnedWith('library');
+      await user.click(myBooks);
+    }
 
-    // Live debounced search for "The Art of War"
-    await user.type(within(librarySection).getByLabelText(/Search library/i), 'The Art of War');
-    await waitFor(() => {
-      expect(
-        within(librarySection).getAllByRole('heading', { name: 'The Art of War' }).length
-      ).toBeGreaterThan(0);
-    });
+    await user.click(nav.getByRole('link', { name: 'Dashboard' }));
+    await user.click(screen.getByRole('link', { name: 'Scroll down' }));
+    expect(scrolledTo).toHaveLastReturnedWith('dashboard-overview');
+    await user.click(screen.getByRole('link', { name: 'Join a Reading Room' }));
+    expect(nav.getByRole('link', { name: 'Reading Rooms' })).toHaveAttribute('aria-current', 'page');
+    await user.click(nav.getByRole('link', { name: 'Community' }));
+    expect(scrolledTo).toHaveLastReturnedWith('community');
+    await user.click(nav.getByRole('link', { name: 'My Progress' }));
+    expect(scrolledTo).toHaveLastReturnedWith('progress');
+    await user.click(within(document.getElementById('dashboard')!).getAllByRole('link', { name: 'Explore Library' })[1]);
+    expect(explore).toHaveAttribute('aria-current', 'page');
 
-    // Open Details modal and Add to My Books
-    const detailsBtns = within(librarySection).getAllByRole('button', { name: /^Details$/i });
-    await user.click(detailsBtns[0]);
-    expect(await screen.findByText(/Where to Buy/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Check price on Amazon\.in/i })).toBeInTheDocument();
+    const library = within(document.getElementById('library')!);
+    await user.click(await library.findByRole('link', { name: new RegExp(title) }));
+    expect(window.location.pathname).toBe(`/library/${bookId}`);
+    await user.click(await screen.findByRole('link', { name: 'Back to Library' }));
+    await user.click(await screen.findByRole('button', { name: 'Add to My Books' }));
+    expect(await screen.findByRole('button', { name: 'Added to My Books' })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: /Add to My Books/i }));
-    expect(await screen.findByRole('button', { name: /Added to My Books/i })).toBeInTheDocument();
+    await user.click(myBooks);
+    const shelf = within(document.getElementById('my-books')!);
+    expect(await shelf.findByRole('heading', { name: title })).toBeInTheDocument();
+    await user.click(shelf.getByRole('link', { name: 'Details' }));
+    await user.click(await nav.findByRole('link', { name: 'My Books' }));
+    const readerLink = await screen.findByRole('link', { name: 'Open Reader' });
+    expect(readerLink).toHaveAttribute('href', `/library/${bookId}/read`);
+    await user.click(readerLink);
 
-    // Close dialog and open internal Reader from My Books
-    await user.click(screen.getByRole('button', { name: /Close dialog/i }));
-    const myBooksSection = document.getElementById('my-books')!;
-    const readerLinks = within(myBooksSection).getAllByRole('link', { name: /Open Reader/i });
-    await user.click(readerLinks[0]);
-
-    expect(
-      await screen.findByRole('region', { name: /Book spread reader/i })
-    ).toBeInTheDocument();
-
-    // Add Bookmark in Reader
+    expect(await screen.findByRole('region', { name: /Book spread reader/i })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Bookmarks/i }));
-    await user.type(screen.getByLabelText(/Bookmark Label/i), 'Key Strategy Note');
-    await user.click(screen.getByRole('button', { name: /Add/i }));
+    await user.type(screen.getByLabelText(/Bookmark Label/i), 'Test Bookmark');
+    await user.click(screen.getByRole('button', { name: /^Add$/i }));
+    expect(await screen.findByText('Test Bookmark')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next Page' }));
+    await user.click(screen.getByRole('link', { name: 'Book Details' }));
+    await user.click(await screen.findByRole('link', { name: /Continue Reading/ }));
+    await user.click(screen.getByRole('button', { name: 'Back to Library' }));
+    expect(explore).toHaveAttribute('aria-current', 'page');
+  }
 
-    expect(await screen.findByText('Key Strategy Note')).toBeInTheDocument();
+  it.each(['/missing-page', '/#missing-section'])('shows a recovery link for %s', async (path) => {
+    const client = new MockDataAdapter();
+    await client.signIn('alice@lamplit.edu', 'Password123!');
+    window.history.pushState({}, '', path);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Go to Dashboard' }));
+    expect(await screen.findByRole('heading', { name: /Welcome back/ })).toBeInTheDocument();
+  });
+
+  it('excludes catalog entries and offers without a reading or purchase link', async () => {
+    const fetchMock = vi.mocked(globalThis.fetch);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [
+        { id: 'preview', volumeInfo: { title: 'A Preview', authors: ['A. Writer'], previewLink: 'https://books.google.com/books?id=preview' } },
+        { id: 'missing', volumeInfo: { title: 'Missing Full Text', authors: ['A. Writer'] }, saleInfo: { saleability: 'FREE' } },
+        {
+          id: 'available',
+          volumeInfo: { title: 'Available Edition', authors: ['A. Writer'] },
+          saleInfo: { saleability: 'FOR_SALE', buyLink: 'https://play.google.com/store/books/details?id=available', retailPrice: { amount: 100 } },
+        },
+      ],
+    })));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      docs: [{ title: 'Catalog Only', author_name: ['A. Writer'], key: '/works/OL123W', ebook_access: 'no_ebook' }],
+    })));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ results: [] })));
+    const { results } = await searchBooksLive('Available Edition');
+    expect(results.map(({ title }) => title)).toEqual(['Available Edition']);
   });
 });

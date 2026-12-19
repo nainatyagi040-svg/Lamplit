@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { env } from '../config/env.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { ApiError } from './errorHandler.js';
 
@@ -46,9 +47,16 @@ export async function requireAuth(
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication token is empty.');
     }
 
+    const isProduction =
+      env.NODE_ENV === 'production' || process.env.NODE_ENV === 'production';
     const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin) {
-      // Mock mode verification for local zero-setup dev & automated API tests
+
+    if (isProduction) {
+      if (!supabaseAdmin) {
+        throw new ApiError(500, 'SERVER_MISCONFIGURED', 'Server misconfigured');
+      }
+    } else if (!supabaseAdmin) {
+      // Mock mode verification ONLY outside production
       const mockUser = MOCK_TOKENS[token];
       if (!mockUser) {
         if (token.startsWith('mock-user:')) {

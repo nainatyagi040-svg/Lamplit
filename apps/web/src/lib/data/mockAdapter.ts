@@ -1,3 +1,4 @@
+import { isReadable } from '@/lib/bookText';
 import type {
   Book,
   BookClub,
@@ -29,6 +30,10 @@ import type { AuthSession, IDataClient, RoomRealtimeCallbacks } from './client';
 import { createInitialSeedState, type MockDbState } from './seedData';
 
 const DB_STORAGE_KEY = 'lamplit_mock_db_v1';
+const RETIRED_BOOK_IDS = new Set([
+  '22222222-2222-2222-2222-222222222201',
+  '22222222-2222-2222-2222-222222222202',
+]);
 const SESSION_STORAGE_KEY = 'lamplit_mock_session_v1';
 const PRESENCE_PREFIX = 'lamplit_mock_presence_v1_';
 const CHANNEL_NAME = 'lamplit-realtime-v1';
@@ -54,12 +59,41 @@ function generateRoomCode(): string {
   return out;
 }
 
+function removeRetiredBooks(db: MockDbState): MockDbState {
+  if (!db.books.some((book) => RETIRED_BOOK_IDS.has(book.id))) return db;
+
+  const retain = ({ bookId }: { bookId: string }) => !RETIRED_BOOK_IDS.has(bookId);
+  const unlink = <T extends { bookId: string | null; bookTitle?: string | null }>(item: T): T =>
+    item.bookId && RETIRED_BOOK_IDS.has(item.bookId)
+      ? { ...item, bookId: null, bookTitle: null }
+      : item;
+  const retiredReviews = new Set(db.reviews.filter((review) => !retain(review)).map(({ id }) => id));
+
+  db.books = db.books.filter(({ id }) => !RETIRED_BOOK_IDS.has(id));
+  db.userBooks = db.userBooks.filter(retain);
+  db.bookmarks = db.bookmarks.filter(retain);
+  db.readingNotes = db.readingNotes.filter(retain);
+  db.reviews = db.reviews.filter(retain);
+  db.reports = db.reports.filter((report) => report.targetType !== 'review' || !retiredReviews.has(report.targetId));
+  db.rooms = db.rooms.map(unlink);
+  db.discussions = db.discussions.map(unlink);
+  db.sessions = db.sessions.map(unlink);
+  db.bookClubs = db.bookClubs.map(unlink);
+  db.communityUpdates = db.communityUpdates.map(unlink);
+  db.semesterLists = db.semesterLists.map((list) => ({
+    ...list,
+    bookIds: list.bookIds.filter((id) => !RETIRED_BOOK_IDS.has(id)),
+  }));
+  writeDb(db);
+  return db;
+}
+
 function readDb(): MockDbState {
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (!import.meta.env.PROD && typeof window !== 'undefined' && window.localStorage) {
     try {
       const raw = window.localStorage.getItem(DB_STORAGE_KEY);
       if (raw) {
-        return JSON.parse(raw) as MockDbState;
+        return removeRetiredBooks(JSON.parse(raw) as MockDbState);
       }
       const seeded = createInitialSeedState();
       window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(seeded));
@@ -75,7 +109,7 @@ function readDb(): MockDbState {
 }
 
 function writeDb(state: MockDbState): void {
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (!import.meta.env.PROD && typeof window !== 'undefined' && window.localStorage) {
     try {
       window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -90,7 +124,7 @@ export function resetMockDatabase(): void {
   const seeded = createInitialSeedState();
   memoryDbFallback = seeded;
   memoryPresenceStore.clear();
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (!import.meta.env.PROD && typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(seeded));
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
@@ -242,7 +276,7 @@ export class MockDataAdapter implements IDataClient {
     password: string;
     displayName: string;
     institution?: string;
-  }): Promise<{ session: AuthSession; profile: Profile }> {
+  }): Promise<{ session: AuthSession; profile: Profile; needsEmailConfirmation: false }> {
     const db = readDb();
     const normalizedEmail = input.email.trim().toLowerCase();
     if (db.users.some((u) => u.profile.email.toLowerCase() === normalizedEmail)) {
@@ -271,7 +305,7 @@ export class MockDataAdapter implements IDataClient {
       accessToken: `mock-user:${profile.id}:${profile.email}`,
     };
     this.saveSession(session);
-    return { session, profile };
+    return { session, profile, needsEmailConfirmation: false };
   }
 
   async signOut(): Promise<void> {
@@ -324,7 +358,7 @@ export class MockDataAdapter implements IDataClient {
   }): Promise<Book[]> {
     const db = readDb();
     const catMap = new Map(db.categories.map((c) => [c.id, c]));
-    let books = db.books.map((b) => ({
+    let books = db.books.filter(isReadable).map((b) => ({
       ...b,
       categoryName: b.categoryId ? catMap.get(b.categoryId)?.name : undefined,
     }));
@@ -355,7 +389,7 @@ export class MockDataAdapter implements IDataClient {
   async getBook(bookId: string): Promise<Book | null> {
     const db = readDb();
     const book = db.books.find((b) => b.id === bookId);
-    if (!book) return null;
+    if (!book || !isReadable(book)) return null;
     const category = db.categories.find((c) => c.id === book.categoryId);
     return { ...book, categoryName: category?.name };
   }
@@ -376,6 +410,9 @@ export class MockDataAdapter implements IDataClient {
   ): Promise<UserBook> {
     const db = readDb();
     const now = new Date().toISOString();
+    if (!db.books.some((book) => book.id === bookId && isReadable(book))) {
+      throw new Error('This book does not meet the catalogue reading requirements.');
+    }
     const existing = db.userBooks.find((ub) => ub.userId === userId && ub.bookId === bookId);
 
     if (existing) {
@@ -402,66 +439,6 @@ export class MockDataAdapter implements IDataClient {
     writeDb(db);
     return created;
   }
-
-  async saveExternalBookToShelf(
-    userId: string,
-    input: {
-      externalId: string;
-      title: string;
-      authors: string[];
-      description: string;
-      coverUrl: string | null;
-      isbn: string | null;
-      sourceUrl: string | null;
-    }
-  ): Promise<{ book: Book; userBook: UserBook }> {
-    const db = readDb();
-    let book = db.books.find(
-      (b) =>
-        b.id === input.externalId ||
-        (input.isbn && b.isbn === input.isbn) ||
-        (b.title.toLowerCase() === input.title.toLowerCase() &&
-          b.author.toLowerCase() === (input.authors[0] ?? '').toLowerCase())
-    );
-
-    if (!book) {
-      book = {
-        id: generateId(),
-        title: input.title,
-        author: input.authors.join(', ') || 'Unknown Author',
-        description: input.description,
-        categoryId: null,
-        categoryName: 'Library Search',
-        coverUrl: input.coverUrl,
-        isbn: input.isbn,
-        contentText: input.description || 'External digital edition.',
-        chapters: [
-          {
-            index: 0,
-            title: 'Edition Summary',
-            content:
-              input.description ||
-              `Saved from Explore Library. ${input.sourceUrl ? `Source: ${input.sourceUrl}` : ''}`,
-          },
-        ],
-        pageCount: 1,
-        keywords: [],
-        sourceUrl: input.sourceUrl,
-        license: 'External Source',
-        isStudentResource: false,
-        createdAt: new Date().toISOString(),
-      };
-      db.books.unshift(book);
-      writeDb(db);
-    }
-
-    const userBook = await this.upsertUserBook(userId, book.id, { status: 'want_to_read' });
-    return { book, userBook };
-  }
-
-  // -------------------------------------------------------------------------
-  // Bookmarks, Notes & Reviews
-  // -------------------------------------------------------------------------
 
   async listBookmarks(userId: string, bookId: string): Promise<Bookmark[]> {
     return readDb().bookmarks.filter((bm) => bm.userId === userId && bm.bookId === bookId);
@@ -1224,7 +1201,6 @@ export class MockDataAdapter implements IDataClient {
       coverUrl: null,
       contentText: input.contentText,
       chapters: chapters.length > 0 ? chapters : [{ index: 0, title: 'Chapter 1', content: input.contentText }],
-      pageCount: Math.max(1, Math.ceil(input.contentText.length / 1500)),
       keywords: [],
       sourceUrl: input.sourceUrl,
       license: input.license,

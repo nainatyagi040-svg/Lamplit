@@ -32,6 +32,12 @@ export interface AuthSession {
   accessToken: string;
 }
 
+export interface SignUpResult {
+  session: AuthSession | null;
+  profile: Profile | null;
+  needsEmailConfirmation?: boolean;
+}
+
 export interface RoomRealtimeCallbacks {
   onRoomChange: (room: ReadingRoom) => void;
   onPresenceChange: (peers: RoomPresencePeer[]) => void;
@@ -50,7 +56,7 @@ export interface IDataClient {
     password: string;
     displayName: string;
     institution?: string;
-  }): Promise<{ session: AuthSession; profile: Profile }>;
+  }): Promise<SignUpResult>;
   signOut(): Promise<void>;
   getProfile(userId: string): Promise<Profile | null>;
   updateProfile(
@@ -82,26 +88,6 @@ export interface IDataClient {
       progressPercent?: number;
     }
   ): Promise<UserBook>;
-  saveExternalBookToShelf(
-    userId: string,
-    input: {
-      externalId: string;
-      title: string;
-      authors: string[];
-      description: string;
-      coverUrl: string | null;
-      isbn: string | null;
-      sourceUrl: string | null;
-      readLink?: string;
-      previewLink?: string;
-      buyLink?: string;
-      priceAmount?: number;
-      priceCurrency?: string;
-      availability?: string;
-    }
-  ): Promise<{ book: Book; userBook: UserBook }>;
-
-  // Bookmarks, Notes & Reviews
   listBookmarks(userId: string, bookId: string): Promise<Bookmark[]>;
   addBookmark(
     userId: string,

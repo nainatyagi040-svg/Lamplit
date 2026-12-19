@@ -1,9 +1,9 @@
-import type { SuggestedBookSeed } from '@/data/suggestedBooks';
+import { SUGGESTED_BOOKS } from '@/data/suggestedBooks';
 
 export type AvailabilityKind = 'free' | 'borrow' | 'paid' | 'preview';
 
 export interface BookSourceOffer {
-  provider: 'Google Books' | 'Open Library' | 'Project Gutenberg';
+  provider: 'Google Books' | 'Open Library' | 'Project Gutenberg' | 'OpenStax' | 'Green Tea Press';
   availability: AvailabilityKind;
   label: string;
   readLink?: string;
@@ -72,13 +72,13 @@ export function normalizeBookKey(title: string, author: string, isbn?: string | 
   }
   const normTitle = title
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
   const normAuthor = author
     .toLowerCase()
     .split(/[,&]/)[0]
-    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
   return `ta:${normTitle}::${normAuthor}`;
@@ -188,15 +188,50 @@ export function formatBookPrice(amount?: number, currency?: string): string | nu
   }
 }
 
-export function buildStoreSearchLinks(title: string, author: string): {
-  amazonUrl: string;
-  flipkartUrl: string;
-} {
-  const q = encodeURIComponent(`${title} ${author}`.trim());
-  return {
-    amazonUrl: `https://www.amazon.in/s?k=${q}`,
-    flipkartUrl: `https://www.flipkart.com/search?q=${q}`,
-  };
+export function getEditionUrl(value?: string | null): URL | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export function isGutenbergEdition(url: URL): boolean {
+  return ['www.gutenberg.org', 'gutenberg.org'].includes(url.hostname) &&
+    /^\/(?:ebooks\/\d+(?:[./]|$)|cache\/epub\/\d+\/|files\/\d+\/)/.test(url.pathname);
+}
+
+export function isOpenLibraryEdition(url: URL): boolean {
+  return url.hostname === 'openlibrary.org' && /^\/(?:works\/OL\d+W|books\/OL\d+M)(?:\/|$)/.test(url.pathname);
+}
+
+export function isGoogleBooksEdition(url: URL): boolean {
+  return ['books.google.com', 'books.google.co.in', 'play.google.com'].includes(url.hostname) &&
+    /^\/(?:books|store\/books|buy|read)(?:\/|$)/.test(url.pathname);
+}
+
+export function getBookOfferUrl(source: BookSourceOffer): string | undefined {
+  const url = getEditionUrl(source.availability === 'paid' ? source.buyLink : source.readLink);
+  if (!url) return undefined;
+
+  if (source.availability === 'paid' && source.provider === 'Google Books' &&
+      source.googleSaleability === 'FOR_SALE' && isGoogleBooksEdition(url)) return url.href;
+  if (source.availability === 'borrow' && source.provider === 'Open Library' &&
+      source.ebookAccess === 'borrowable' && isOpenLibraryEdition(url)) return url.href;
+  if (!isTrulyFreeSource(source)) return undefined;
+
+  switch (source.provider) {
+    case 'Project Gutenberg': return isGutenbergEdition(url) ? url.href : undefined;
+    case 'Open Library': return isOpenLibraryEdition(url) ? url.href : undefined;
+    case 'Google Books': return isGoogleBooksEdition(url) ? url.href : undefined;
+    case 'OpenStax':
+    case 'Green Tea Press':
+      return SUGGESTED_BOOKS.some((book) => book.freeSourceName === source.provider && book.readLink === url.href)
+        ? url.href : undefined;
+  }
 }
 
 export function isTrulyFreeSource(src: BookSourceOffer): boolean {
@@ -204,7 +239,7 @@ export function isTrulyFreeSource(src: BookSourceOffer): boolean {
   if (src.provider === 'Project Gutenberg') return true;
   if (src.provider === 'Open Library') return src.ebookAccess === 'public';
   if (src.provider === 'Google Books') return src.googleSaleability === 'FREE';
-  return false;
+  return src.provider === 'OpenStax' || src.provider === 'Green Tea Press';
 }
 
 export function isTrulyFreeBook(book: LiveBookResult): boolean {
@@ -394,15 +429,14 @@ async function fetchGoogleBooks(query: string, signal?: AbortSignal): Promise<Li
 
     const price = sale.retailPrice ?? sale.listPrice;
     const isFree = sale.saleability === 'FREE';
-    const isForSale =
-      sale.saleability === 'FOR_SALE' && typeof price?.amount === 'number' && price.amount > 0;
+    const isForSale = sale.saleability === 'FOR_SALE';
     const availability: AvailabilityKind = isFree
       ? 'free'
       : isForSale
         ? 'paid'
         : 'preview';
 
-    const readLink = isFree ? access.webReaderLink ?? info.previewLink : undefined;
+    const readLink = isFree ? access.webReaderLink : undefined;
     const previewLink = info.previewLink ?? access.webReaderLink;
     const buyLink = sale.buyLink;
     const formatted = isForSale ? formatBookPrice(price?.amount, price?.currencyCode) : null;
@@ -410,7 +444,7 @@ async function fetchGoogleBooks(query: string, signal?: AbortSignal): Promise<Li
     const offer: BookSourceOffer = {
       provider: 'Google Books',
       availability,
-      label: isFree ? 'Free' : formatted ?? 'Preview',
+      label: isFree ? 'Free' : isForSale ? formatted ?? 'For sale' : 'Preview',
       readLink,
       previewLink,
       buyLink,
@@ -487,7 +521,7 @@ async function fetchOpenLibrary(query: string, signal?: AbortSignal): Promise<Li
       provider: 'Open Library',
       availability,
       label: isPublic
-        ? 'Free'
+      ? 'Free'
         : isBorrowable
           ? 'Borrow free (Open Library account)'
           : 'Catalog entry',
@@ -534,14 +568,19 @@ async function fetchGutendex(query: string, signal?: AbortSignal): Promise<LiveB
 
   return (data.results ?? []).map((book) => {
     const authors = book.authors?.length
-      ? book.authors.map((a) => a.name.replace(/,\s*/g, ' ').trim())
+      ? book.authors.map(({ name }) => {
+          const [surname, givenName] = name.split(', ', 2);
+          return givenName ? `${givenName} ${surname}` : surname;
+        })
       : ['Unknown Author'];
     const formats = book.formats ?? {};
-    const readLink =
+    const formatLink = getEditionUrl(
       formats['text/html'] ??
-      formats['text/html; charset=utf-8'] ??
-      formats['application/epub+zip'] ??
-      `https://www.gutenberg.org/ebooks/${book.id}`;
+      formats['text/html; charset=utf-8']
+    );
+    const readLink = formatLink && isGutenbergEdition(formatLink)
+      ? formatLink.href
+      : `https://www.gutenberg.org/ebooks/${book.id}`;
     const gutenbergCoverUrl = formats['image/jpeg'] ?? null;
     const coverCandidates = buildCoverCandidates({ gutenbergCoverUrl });
 
@@ -600,13 +639,28 @@ export async function searchBooksLive(
     }
   }
 
+  const terms = trimmed.toLowerCase().split(/\s+/);
+  const suggested = SUGGESTED_BOOKS.filter((book) => {
+    const searchable = [book.title, ...book.authors, book.category, book.description].join(' ').toLowerCase();
+    return terms.every((term) => searchable.includes(term));
+  });
+  const suggestedIds = new Set(suggested.map((book) => book.id));
+  const suggestedTitles = new Set(suggested.map((book) => normalizeBookKey(book.title, book.authors[0])));
+  const accessible = combined.filter((book) =>
+    book.title.trim() && book.title !== 'Untitled' &&
+    book.authors.some((author) => author.trim() && author !== 'Unknown Author') &&
+    book.sources.some(getBookOfferUrl) &&
+    !suggestedIds.has(book.id) &&
+    !suggestedTitles.has(normalizeBookKey(book.title, book.authors[0]))
+  );
+
   return {
-    results: mergeBookResults(combined),
-    allFailed: fulfilledCount === 0,
+    results: [...suggested, ...mergeBookResults(accessible)],
+    allFailed: fulfilledCount === 0 && suggested.length === 0,
   };
 }
 
-const ENRICHMENT_CACHE_KEY = 'lamplit_book_enrichment_v1';
+const ENRICHMENT_CACHE_KEY = 'lamplit_book_enrichment_v2';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface CachedBookEnrichment {
@@ -707,7 +761,11 @@ async function lookupGoogleBooksSingle(
     }
     if (!res.ok) return { coverUrl: null, description: null };
     const data = (await res.json()) as GoogleBooksApiResponse;
-    const info = data.items?.[0]?.volumeInfo;
+    const info = data.items?.find(({ volumeInfo }) =>
+      volumeInfo?.title && volumeInfo.authors?.some((candidate) =>
+        normalizeBookKey(volumeInfo.title!, candidate) === normalizeBookKey(title, author)
+      )
+    )?.volumeInfo;
     if (!info) return { coverUrl: null, description: null };
     return {
       coverUrl: normalizeGoogleThumbnail(info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail),
@@ -774,102 +832,4 @@ export async function enrichBookMetadata(
 
   inFlightEnrichments.set(key, task);
   return task;
-}
-
-const SUGGESTED_CACHE_KEY = 'lamplit_suggested_cache_v2';
-
-export async function resolveSuggestedBook(
-  seed: SuggestedBookSeed,
-  signal?: AbortSignal
-): Promise<LiveBookResult> {
-  const query = seed.isbn ? `isbn:${seed.isbn}` : `${seed.title} ${seed.author}`;
-  const { results } = await searchBooksLive(query, signal);
-  if (results.length > 0) {
-    const first = results[0];
-    const isbns = cleanIsbnList([...(first.isbns ?? []), first.isbn, seed.isbn], 3);
-    const coverCandidates = buildCoverCandidates({
-      googleThumbnailUrl: first.googleThumbnailUrl,
-      openLibraryCoverId: first.openLibraryCoverId,
-      isbn: first.isbn ?? seed.isbn,
-      isbns,
-      gutenbergCoverUrl: first.gutenbergCoverUrl,
-      extraCoverUrl: first.coverUrl,
-    });
-    return {
-      ...first,
-      title: first.title || seed.title,
-      authors: first.authors.length ? first.authors : [seed.author],
-      isbn: isbns[0] ?? first.isbn ?? seed.isbn ?? null,
-      isbns,
-      coverCandidates,
-      coverUrl: coverCandidates[0] ?? null,
-      category: seed.category,
-    };
-  }
-
-  // Fallback query by title+author if ISBN lookup returned empty
-  if (seed.isbn) {
-    const byTitle = await searchBooksLive(`${seed.title} ${seed.author}`, signal);
-    if (byTitle.results.length > 0) {
-      const first = byTitle.results[0];
-      const isbns = cleanIsbnList([...(first.isbns ?? []), first.isbn, seed.isbn], 3);
-      const coverCandidates = buildCoverCandidates({
-        googleThumbnailUrl: first.googleThumbnailUrl,
-        openLibraryCoverId: first.openLibraryCoverId,
-        isbn: first.isbn ?? seed.isbn,
-        isbns,
-        gutenbergCoverUrl: first.gutenbergCoverUrl,
-        extraCoverUrl: first.coverUrl,
-      });
-      return {
-        ...first,
-        isbn: isbns[0] ?? first.isbn ?? seed.isbn ?? null,
-        isbns,
-        coverCandidates,
-        coverUrl: coverCandidates[0] ?? null,
-        category: seed.category,
-      };
-    }
-  }
-
-  const isbns = cleanIsbnList([seed.isbn], 3);
-  const coverCandidates = buildCoverCandidates({ isbns });
-  return {
-    id: `seed:${seed.isbn ?? seed.title}`,
-    title: seed.title,
-    authors: [seed.author],
-    description: '',
-    category: seed.category,
-    coverUrl: coverCandidates[0] ?? null,
-    coverCandidates,
-    isbn: seed.isbn ?? null,
-    isbns,
-    availability: 'preview',
-    sources: [],
-  };
-}
-
-export function readSuggestedCache(): LiveBookResult[] | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(SUGGESTED_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { savedAt: number; items: LiveBookResult[] };
-    if (Date.now() - parsed.savedAt > CACHE_TTL_MS) return null;
-    return parsed.items;
-  } catch {
-    return null;
-  }
-}
-
-export function writeSuggestedCache(items: LiveBookResult[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      SUGGESTED_CACHE_KEY,
-      JSON.stringify({ savedAt: Date.now(), items })
-    );
-  } catch {
-    // ignore storage quota
-  }
 }

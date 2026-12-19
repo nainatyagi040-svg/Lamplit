@@ -15,7 +15,7 @@ interface AuthContextValue {
     password: string;
     displayName: string;
     institution?: string;
-  }) => Promise<void>;
+  }) => Promise<{ needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -72,10 +72,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     displayName: string;
     institution?: string;
-  }) => {
+  }): Promise<{ needsEmailConfirmation?: boolean }> => {
     const res = await dataClient.signUp(input);
+    if (res.needsEmailConfirmation || !res.session) {
+      setSession(null);
+      setProfile(null);
+      return { needsEmailConfirmation: true };
+    }
     setSession(res.session);
     setProfile(res.profile);
+    return { needsEmailConfirmation: false };
   };
 
   const signOut = async () => {

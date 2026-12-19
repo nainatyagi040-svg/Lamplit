@@ -1,18 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { BookOpen, ChevronDown, Clock, Library, Users } from 'lucide-react';
+import {
+  DASHBOARD_OVERVIEW_DESTINATION,
+  DASHBOARD_OVERVIEW_ID,
+  LIBRARY_DESTINATION,
+  workspaceDestination,
+} from '@/components/layout/ScrollSectionContext';
 import { saveWorkspaceScrollPosition } from '@/components/layout/ScrollWorkspacePage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getBookAccess } from '@/lib/bookAccess';
 import { getDataClient } from '@/lib/data';
 import { ROOM_THEME_LABELS } from '@/types/domain';
 
 export function DashboardPage() {
   const { profile } = useAuth();
   const dataClient = getDataClient();
+  const reduceMotion = useReducedMotion();
 
   const { data: userBooks = [] } = useQuery({
     queryKey: ['userBooks', profile?.id],
@@ -38,24 +46,27 @@ export function DashboardPage() {
   });
 
   const totalMinutes = sessions.reduce((acc, s) => acc + s.durationMinutes, 0);
-  const currentlyReading = userBooks.filter((ub) => ub.status === 'currently_reading');
-  const bookMap = new Map(books.map((b) => [b.id, b]));
+  const availableBooks = new Map(books.flatMap((book) => {
+    const access = getBookAccess(book);
+    return access ? [[book.id, { book, access }] as const] : [];
+  }));
+  const shelf = userBooks.filter((entry) => availableBooks.has(entry.bookId));
+  const currentlyReading = shelf.filter((entry) => entry.status === 'currently_reading');
 
   return (
     <div className="space-y-12">
-      {/* 100vh Full-Viewport Hero */}
-      <div className="relative min-h-[calc(100vh-5rem)] flex flex-col items-center justify-center text-center px-4">
+      <div className="relative flex min-h-[max(21rem,calc(100svh-7rem))] flex-col items-center justify-center px-3 pb-14 text-center md:min-h-[max(21rem,calc(100svh-8rem))]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] sm:h-[460px] sm:w-[460px] rounded-full lamplit-lamp-glow"
+          className="lamplit-lamp-glow pointer-events-none absolute left-1/2 top-1/2 aspect-square w-full max-w-[460px] rounded-full"
         />
 
         <div className="relative z-10 flex flex-col items-center text-center">
-          <h1 className="font-serif font-bold tracking-tight leading-none text-[clamp(40px,5.5vw,80px)]">
+          <h1 className="font-serif text-[clamp(3.25rem,7vw,5rem)] font-bold leading-none tracking-tighter">
             Lamplit
           </h1>
           <div className="relative inline-block mt-[6px]">
-            <p className="hero-tagline text-[clamp(34px,4vw,60px)] text-mocha dark:text-[#f3e9dc] lamplit-handwrite">
+            <p className="hero-tagline lamplit-handwrite max-w-[17ch] text-balance text-[clamp(2rem,5vw,3.75rem)] text-mocha dark:text-foreground sm:max-w-none">
               A cup of coffee, a page at a time.
             </p>
             <span
@@ -65,53 +76,50 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <a
-          href="#dashboard-overview"
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-xs uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+        <Link
+          to={DASHBOARD_OVERVIEW_DESTINATION}
+          className="absolute bottom-5 left-1/2 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[color:var(--surface-border)] bg-[var(--surface-glass)] px-4 text-sm font-semibold text-foreground shadow-espresso transition-colors hover:bg-accent"
         >
           <span>Scroll down</span>
           <ChevronDown className="h-4 w-4 lamplit-scroll-cue" aria-hidden="true" />
-        </a>
+        </Link>
       </div>
 
       {/* Dashboard Content Revealed on Scroll */}
       <motion.div
-        id="dashboard-overview"
-        initial={{ opacity: 0, y: 24 }}
+        id={DASHBOARD_OVERVIEW_ID}
+        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.1 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="space-y-6 scroll-mt-24"
+        viewport={{ once: true }}
+        transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
+        className="space-y-6 scroll-mt-24 focus-within:!translate-y-0 focus-within:!opacity-100"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-[color:var(--surface-border)] bg-[var(--surface-glass)] backdrop-blur-[8px] px-5 py-4 shadow-espresso">
+        <div className="lamplit-section-heading flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">
               Welcome back, {profile?.displayName}
             </h2>
-            <p className="text-sm text-muted-foreground">
-              {profile?.institution ? `${profile.institution} · ` : ''}
-              Read. Connect. Grow.
-            </p>
+            {profile?.institution && <p className="text-sm text-muted-foreground">{profile.institution}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <a href="#library">Explore Library</a>
+              <Link to={LIBRARY_DESTINATION}>Explore Library</Link>
             </Button>
             <Button asChild>
-              <a href="#rooms">Join a Reading Room</a>
+              <Link to={workspaceDestination('rooms')}>Join a Reading Room</Link>
             </Button>
           </div>
         </div>
 
         {/* Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&_svg]:h-8 [&_svg]:w-8 [&_svg]:shrink-0 [&_svg]:rounded-md [&_svg]:bg-primary/10 [&_svg]:p-2 [&_svg]:text-primary">
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center justify-between">
                 <span>Books on Shelf</span>
                 <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </CardDescription>
-              <CardTitle className="text-2xl">{userBooks.length}</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">{shelf.length}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
@@ -126,10 +134,10 @@ export function DashboardPage() {
                 <span>Library Catalogue</span>
                 <Library className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </CardDescription>
-              <CardTitle className="text-2xl">{books.length}</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">{availableBooks.size}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">Public-domain & student guides</p>
+              <p className="text-xs text-muted-foreground">Available editions</p>
             </CardContent>
           </Card>
 
@@ -139,7 +147,7 @@ export function DashboardPage() {
                 <span>Active Reading Rooms</span>
                 <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </CardDescription>
-              <CardTitle className="text-2xl">{rooms.length}</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">{rooms.length}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">Silent Together & discussion rooms</p>
@@ -152,7 +160,7 @@ export function DashboardPage() {
                 <span>Minutes Logged</span>
                 <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </CardDescription>
-              <CardTitle className="text-2xl">{totalMinutes}m</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">{totalMinutes}m</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">{sessions.length} completed sessions</p>
@@ -161,7 +169,7 @@ export function DashboardPage() {
         </div>
 
         {/* Currently Reading & Active Rooms */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Currently Reading</CardTitle>
@@ -171,15 +179,16 @@ export function DashboardPage() {
               {currentlyReading.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No books marked as Currently Reading yet. Visit{' '}
-                  <a href="#library" className="text-primary underline-offset-4 hover:underline">
+                  <Link to={LIBRARY_DESTINATION} className="text-primary underline-offset-4 hover:underline">
                     Explore Library
-                  </a>{' '}
+                  </Link>{' '}
                   to start one.
                 </p>
               ) : (
                 currentlyReading.map((ub) => {
-                  const book = bookMap.get(ub.bookId);
-                  if (!book) return null;
+                  const edition = availableBooks.get(ub.bookId);
+                  if (!edition) return null;
+                  const { book, access } = edition;
                   return (
                     <div
                       key={ub.id}
@@ -191,8 +200,12 @@ export function DashboardPage() {
                           {book.author} · {ub.progressPercent}% complete
                         </p>
                       </div>
-                      <Button asChild size="sm" variant="outline" onClick={saveWorkspaceScrollPosition}>
-                        <Link to={`/library/${book.id}/read`}>Continue</Link>
+                      <Button asChild size="sm" variant="outline">
+                        {access.kind === 'reader' ? (
+                          <Link to={`/library/${book.id}/read`} onClick={saveWorkspaceScrollPosition}>Continue</Link>
+                        ) : (
+                          <a href={access.url} target="_blank" rel="noreferrer">{access.label}</a>
+                        )}
                       </Button>
                     </div>
                   );
@@ -216,7 +229,7 @@ export function DashboardPage() {
                     className="flex items-center justify-between rounded-md border border-[color:var(--border-current)] p-3 gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="font-medium truncate">{room.name}</p>
                         <Badge variant="secondary" className="text-xs">
                           {room.mode === 'silent' ? 'Silent' : 'Discussion'}

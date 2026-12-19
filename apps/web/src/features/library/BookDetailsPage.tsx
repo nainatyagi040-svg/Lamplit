@@ -1,3 +1,4 @@
+import { bookTextStats } from '@/lib/bookText';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -5,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Star } from 'lucide-react';
 import { z } from 'zod';
+import { LIBRARY_DESTINATION } from '@/components/layout/ScrollSectionContext';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +14,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getBookAccess } from '@/lib/bookAccess';
 import { getDataClient } from '@/lib/data';
+import { getEditionUrl } from '@/lib/librarySearch';
 import { reviewSchema, type BookshelfStatus } from '@/types/domain';
 import { BookCover } from './BookCover';
 
@@ -92,7 +96,7 @@ export function BookDetailsPage() {
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Book not found.</p>
         <Button asChild variant="outline">
-          <Link to="/library">Back to Library</Link>
+          <Link to={LIBRARY_DESTINATION}>Back to Library</Link>
         </Button>
       </div>
     );
@@ -103,10 +107,14 @@ export function BookDetailsPage() {
       ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
       : null;
 
+  const access = getBookAccess(book);
+  const { chapterCount, pageCount } = bookTextStats(book);
+  const sourceUrl = access?.kind === 'source' ? access.url : access && getEditionUrl(book.sourceUrl)?.href;
+
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm">
-        <Link to="/#library">
+        <Link to={LIBRARY_DESTINATION}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Library</span>
         </Link>
@@ -125,6 +133,7 @@ export function BookDetailsPage() {
               title={book.title}
               author={book.author}
               coverUrl={book.coverUrl}
+              genre={book.genre}
               isbn={book.isbn}
               className="w-40 shrink-0"
             />
@@ -137,7 +146,7 @@ export function BookDetailsPage() {
                 </div>
                 <h1 className="text-2xl font-semibold tracking-tight">{book.title}</h1>
                 <p className="text-sm text-muted-foreground">
-                  by {book.author} · {book.chapters.length} chapters · {book.pageCount} pages
+                  by {book.author} · {chapterCount} chapters · {pageCount} pages
                   {avgRating ? ` · ★ ${avgRating} (${reviews.length})` : ''}
                 </p>
               </div>
@@ -149,6 +158,7 @@ export function BookDetailsPage() {
                   <Label htmlFor="shelf-status">Personal Bookshelf</Label>
                   <select
                     id="shelf-status"
+                    disabled={!access}
                     value={shelfEntry?.status ?? ''}
                     onChange={(e) => {
                       if (e.target.value) {
@@ -168,22 +178,25 @@ export function BookDetailsPage() {
                   </select>
                 </div>
 
-                <Button asChild>
-                  <Link to={`/library/${book.id}/read`}>
-                    {shelfEntry && shelfEntry.progressPercent > 0
-                      ? `Continue Reading (${shelfEntry.progressPercent}%)`
-                      : 'Start Reading'}
-                  </Link>
-                </Button>
+                {access?.kind === 'reader' && (
+                  <Button asChild>
+                    <Link to={`/library/${book.id}/read`}>
+                      {shelfEntry && shelfEntry.progressPercent > 0
+                        ? `Continue Reading (${shelfEntry.progressPercent}%)`
+                        : 'Start Reading'}
+                    </Link>
+                  </Button>
+                )}
 
-                {book.sourceUrl && (
-                  <Button asChild variant="outline">
-                    <a href={book.sourceUrl} target="_blank" rel="noreferrer">
+                {sourceUrl && (
+                  <Button asChild variant={access?.kind === 'source' ? 'default' : 'outline'}>
+                    <a href={sourceUrl} target="_blank" rel="noreferrer">
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      <span>Original Source</span>
+                      <span>{access?.kind === 'source' ? access.label : 'Original Source'}</span>
                     </a>
                   </Button>
                 )}
+                {!access && <p className="text-sm text-muted-foreground">No verified reading source is available.</p>}
               </div>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getDataClient } from '@/lib/data';
@@ -50,15 +50,15 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="lamplit-auth">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-2">
           <div className="flex items-center gap-2 text-primary font-semibold">
             <BookOpen className="h-5 w-5" aria-hidden="true" />
             <span>Lamplit</span>
           </div>
-          <CardTitle>Sign in to Lamplit</CardTitle>
-          <CardDescription>Read. Connect. Grow. Enter your student account details.</CardDescription>
+          <h1 className="text-2xl font-semibold tracking-tight">Sign in to Lamplit</h1>
+          <CardDescription>Enter your student account details.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -75,10 +75,12 @@ export function LoginPage() {
                 type="email"
                 autoComplete="email"
                 placeholder="student@university.edu"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? 'email-error' : undefined}
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-xs text-destructive">{errors.email.message}</p>
+                <p id="email-error" className="text-xs text-destructive">{errors.email.message}</p>
               )}
             </div>
 
@@ -88,19 +90,21 @@ export function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? 'password-error' : undefined}
                 {...register('password')}
               />
               {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
+                <p id="password-error" className="text-xs text-destructive">{errors.password.message}</p>
               )}
             </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
 
-          {dataClient.mode === 'mock' && (
+          {dataClient.mode === 'mock' && import.meta.env.DEV && (
             <div className="mt-5 border-t pt-4 space-y-2">
               <p className="text-xs text-muted-foreground">
                 Quick demo accounts (local mock mode):
@@ -143,6 +147,6 @@ export function LoginPage() {
           </p>
         </CardFooter>
       </Card>
-    </div>
+    </main>
   );
 }

@@ -6,6 +6,7 @@ interface BookCoverProps {
   title: string;
   author: string;
   coverUrl: string | null;
+  genre?: string;
   isbn?: string | null;
   isbns?: string[];
   coverCandidates?: string[];
@@ -26,6 +27,7 @@ export function BookCover({
   title,
   author,
   coverUrl,
+  genre,
   isbn,
   isbns,
   coverCandidates,
@@ -125,19 +127,24 @@ export function BookCover({
     <div
       className={cn(
         frameClasses,
-        'bg-secondary text-secondary-foreground p-4 flex flex-col justify-between'
+        'bg-gradient-to-br text-white p-4 flex flex-col justify-end',
+        {
+          'from-indigo-700 to-slate-950': genre === 'Gothic',
+          'from-emerald-800 to-slate-950': genre === 'Philosophy',
+          'from-stone-600 to-stone-950': genre === 'Strategy',
+          'from-fuchsia-800 to-indigo-950': genre === 'Fantasy',
+          'from-sky-800 to-slate-950': genre === 'Mystery',
+          'from-amber-800 to-rose-950': !genre || !['Gothic', 'Philosophy', 'Strategy', 'Fantasy', 'Mystery'].includes(genre),
+        }
       )}
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-espresso/20 to-transparent"
       />
-      <span className="text-[10px] uppercase tracking-widest text-muted-foreground pl-2">
-        Lamplit
-      </span>
-      <div className="space-y-1 pl-2">
+      <div className="space-y-1">
         <p className="font-serif text-sm font-semibold leading-snug line-clamp-4">{title}</p>
-        <p className="text-xs text-muted-foreground truncate">{author}</p>
+        <p className="truncate text-xs text-white/80">{author}</p>
       </div>
     </div>
   );

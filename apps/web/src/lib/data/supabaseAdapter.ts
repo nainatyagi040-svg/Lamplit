@@ -27,7 +27,7 @@ import type {
   SemesterList,
   UserBook,
 } from '@/types/domain';
-import type { AuthSession, IDataClient, RoomRealtimeCallbacks } from './client';
+import type { AuthSession, IDataClient, RoomRealtimeCallbacks, SignUpResult } from './client';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 
@@ -63,9 +63,14 @@ function mapBook(row: Record<string, unknown>, categoryName?: string): Book {
     isbn: row.isbn ? String(row.isbn) : null,
     contentText: String(row.content_text ?? ''),
     chapters: Array.isArray(row.chapters) ? (row.chapters as BookChapter[]) : [],
-    pageCount: Number(row.page_count ?? 1),
+    publicationYear: row.publication_year == null ? null : Number(row.publication_year),
+    genre: typeof row.genre === 'string' ? row.genre : undefined,
     keywords: Array.isArray(row.keywords) ? (row.keywords as string[]) : [],
     sourceUrl: row.source_url ? String(row.source_url) : null,
+    externalId: row.external_id ? String(row.external_id) : null,
+    availability: row.availability ? String(row.availability) : null,
+    readLink: row.read_link ? String(row.read_link) : null,
+    buyLink: row.buy_link ? String(row.buy_link) : null,
     license: String(row.license ?? 'Public Domain'),
     isStudentResource: Boolean(row.is_student_resource),
     createdAt: String(row.created_at ?? new Date().toISOString()),
@@ -158,27 +163,33 @@ export class SupabaseDataAdapter implements IDataClient {
     password: string;
     displayName: string;
     institution?: string;
-  }): Promise<{ session: AuthSession; profile: Profile }> {
+  }): Promise<SignUpResult> {
     const { data, error } = await this.supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { data: { display_name: input.displayName } },
+      options: {
+        data: {
+          display_name: input.displayName.trim(),
+          institution: (input.institution ?? '').trim(),
+        },
+      },
     });
     if (error || !data.user) {
       throw new Error(error?.message ?? 'Registration failed.');
     }
-    if (input.institution) {
-      await this.supabase
-        .from('profiles')
-        .update({ institution: input.institution })
-        .eq('id', data.user.id);
+    if (!data.session) {
+      return {
+        session: null,
+        profile: null,
+        needsEmailConfirmation: true,
+      };
     }
     const profile = await this.getProfile(data.user.id);
     return {
       session: {
         userId: data.user.id,
         email: data.user.email ?? input.email,
-        accessToken: data.session?.access_token ?? '',
+        accessToken: data.session.access_token,
       },
       profile: profile ?? {
         id: data.user.id,
@@ -192,6 +203,7 @@ export class SupabaseDataAdapter implements IDataClient {
         isSuspended: false,
         createdAt: new Date().toISOString(),
       },
+      needsEmailConfirmation: false,
     };
   }
 
@@ -254,7 +266,7 @@ export class SupabaseDataAdapter implements IDataClient {
   }): Promise<Book[]> {
     const categories = await this.listCategories();
     const catById = new Map(categories.map((c) => [c.id, c]));
-    let query = this.supabase.from('books').select('*').order('created_at', { ascending: false });
+    let query = this.supabase.from('books').select('*').eq('is_readable', true).order('created_at', { ascending: false });
 
     if (params?.onlyStudentResources) {
       query = query.eq('is_student_resource', true);
@@ -290,6 +302,7 @@ export class SupabaseDataAdapter implements IDataClient {
     const { data, error } = await this.supabase
       .from('books')
       .select('*, categories(name)')
+      .eq('is_readable', true)
       .eq('id', bookId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -347,66 +360,6 @@ export class SupabaseDataAdapter implements IDataClient {
       lastReadAt: data.last_read_at ? String(data.last_read_at) : null,
       updatedAt: String(data.updated_at),
     };
-  }
-
-  async saveExternalBookToShelf(
-    userId: string,
-    input: {
-      externalId: string;
-      title: string;
-      authors: string[];
-      description: string;
-      coverUrl: string | null;
-      isbn: string | null;
-      sourceUrl: string | null;
-      readLink?: string;
-      previewLink?: string;
-      buyLink?: string;
-      priceAmount?: number;
-      priceCurrency?: string;
-      availability?: string;
-    }
-  ): Promise<{ book: Book; userBook: UserBook }> {
-    const { data: existing } = await this.supabase
-      .from('books')
-      .select('*')
-      .eq('external_id', input.externalId)
-      .maybeSingle();
-
-    let bookRow = existing;
-    if (!bookRow) {
-      const { data: inserted, error } = await this.supabase
-        .from('books')
-        .insert({
-          external_id: input.externalId,
-          title: input.title,
-          author: input.authors.join(', ') || 'Unknown Author',
-          authors: input.authors,
-          description: input.description,
-          cover_url: input.coverUrl,
-          isbn: input.isbn,
-          source_url: input.sourceUrl,
-          read_link: input.readLink ?? null,
-          preview_link: input.previewLink ?? null,
-          buy_link: input.buyLink ?? null,
-          price_amount: input.priceAmount ?? null,
-          price_currency: input.priceCurrency ?? null,
-          availability: input.availability ?? null,
-          content_text: input.description || 'External edition',
-          chapters: [{ index: 0, title: 'Summary', content: input.description || '' }],
-          page_count: 1,
-          license: 'External Source',
-          created_by: userId,
-        })
-        .select('*')
-        .single();
-      if (error || !inserted) throw new Error(error?.message ?? 'Failed to save book.');
-      bookRow = inserted;
-    }
-
-    const book = mapBook(bookRow);
-    const userBook = await this.upsertUserBook(userId, book.id, { status: 'want_to_read' });
-    return { book, userBook };
   }
 
   async listBookmarks(userId: string, bookId: string): Promise<Bookmark[]> {

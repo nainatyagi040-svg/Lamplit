@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LIBRARY_DESTINATION } from '@/components/layout/ScrollSectionContext';
 import {
   ArrowLeft,
   BookOpen,
@@ -22,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getBookAccess } from '@/lib/bookAccess';
 import { getDataClient } from '@/lib/data';
 import {
   noteSchema,
@@ -84,12 +86,11 @@ export function ReaderPage() {
   const currentShelf = userBooks.find((ub) => ub.bookId === bookId);
 
   useEffect(() => {
-    if (currentShelf && currentShelf.currentChapter >= 0) {
-      setChapterIndex(currentShelf.currentChapter);
-    }
-  }, [currentShelf?.bookId]); // eslint-disable-line react-hooks/exhaustive-deps
+    setChapterIndex(currentShelf?.currentChapter ?? 0);
+  }, [bookId, currentShelf?.bookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const progressMutation = useMutation({
+    scope: { id: `reading-progress:${profile?.id}:${bookId}` },
     mutationFn: (input: {
       chapter: number;
       totalChapters: number;
@@ -179,6 +180,30 @@ export function ReaderPage() {
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading reader...</p>;
   if (!book) return <p className="text-sm text-muted-foreground">Book not found.</p>;
 
+  const access = getBookAccess(book);
+  if (access?.kind !== 'reader') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{book.title}</CardTitle>
+          <CardDescription>{book.author}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link to={`/library/${book.id}`}>Book Details</Link>
+          </Button>
+          {access ? (
+            <Button asChild>
+              <a href={access.url} target="_blank" rel="noreferrer">{access.label}</a>
+            </Button>
+          ) : (
+            <p className="self-center text-sm text-muted-foreground">No verified reading source is available.</p>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
   const chapters = book.chapters.length
     ? book.chapters
     : [{ index: 0, title: 'Full Text', content: book.contentText }];
@@ -198,7 +223,7 @@ export function ReaderPage() {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/#library')}
+            onClick={() => navigate(LIBRARY_DESTINATION)}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Back to Library</span>
@@ -206,6 +231,11 @@ export function ReaderPage() {
           <Button asChild variant="outline" size="sm">
             <Link to={`/library/${book.id}`}>Book Details</Link>
           </Button>
+          {access.fullEditionUrl && (
+            <Button asChild variant="outline" size="sm">
+              <a href={access.fullEditionUrl} target="_blank" rel="noreferrer">Read full edition</a>
+            </Button>
+          )}
           <div>
             <h1 className="text-lg font-semibold leading-tight">{book.title}</h1>
             <p className="text-xs text-muted-foreground">{book.author}</p>
