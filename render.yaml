@@ -8,6 +8,8 @@ services:
     startCommand: npm run start --workspace=apps/api
     healthCheckPath: /api/v1/health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: PORT

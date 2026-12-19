@@ -36,7 +36,7 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
 
 ---
 
-## Connecting Real Supabase
+## Connecting Supabase for Local Development
 
 1. Create a Supabase project at <https://supabase.com>.
 2. Apply the SQL migrations and seed data **in exact order** via the Supabase SQL Editor (or `supabase db push`):
@@ -44,7 +44,9 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
    2. `supabase/migrations/0002_community_and_productivity.sql`
    3. `supabase/migrations/0003_external_books.sql`
    4. `supabase/migrations/0004_realtime_and_signup.sql`
-   5. `supabase/seed.sql`
+   5. `supabase/migrations/0005_delete_placeholder_editions.sql`
+   6. `supabase/migrations/0006_catalogue_readability.sql`
+   7. `supabase/seed.sql` (local categories only)
 3. Configure **Supabase Authentication → URL Configuration**:
    - **Site URL:** Your production frontend URL (e.g. `https://your-app.vercel.app`) or `http://localhost:5173` for local dev.
    - **Redirect URLs:** Add both `http://localhost:5173/**` and `https://your-app.vercel.app/**`.
@@ -61,25 +63,7 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
 
 ## Deploying
 
-### Frontend (Vercel — `vercel.json`)
-`vercel.json` builds `@lamplit/web` (`apps/web/dist`), adds security headers + immutable `/assets/*` caching, and rewrites SPA routes to `/index.html`. Production builds fail closed with `"Lamplit is not configured"` unless Supabase environment variables are set (keeping `VITE_ALLOW_MOCK` unset or `false`).
-
-Required **Vercel** environment variables:
-- `VITE_DATA_MODE=supabase`
-- `VITE_SUPABASE_URL` — your Supabase project URL
-- `VITE_SUPABASE_ANON_KEY` — your Supabase public anon key
-- `VITE_API_URL` — deployed Render API base URL (e.g. `https://lamplit-api.onrender.com`)
-- `VITE_GOOGLE_BOOKS_API_KEY` *(optional)* — increases Google Books API quota for search & cover fallback
-
-### Backend API (Render — `render.yaml`)
-`render.yaml` deploys `@lamplit/api` using `npm ci` (when `package-lock.json` is present) and fails closed at startup if production credentials or safe CORS origins are missing.
-
-Required **Render** environment variables:
-- `NODE_ENV=production`
-- `API_DATA_MODE=supabase`
-- `SUPABASE_URL` — your Supabase project URL
-- `SUPABASE_SERVICE_ROLE_KEY` — your Supabase `service_role` secret key (server-side only)
-- `CORS_ORIGIN` — exact deployed frontend origin(s), e.g. `https://your-app.vercel.app` (wildcards `*` and `localhost` are rejected in production)
+Follow the [production deployment runbook](docs/DEPLOY.md) for Supabase, Render, Vercel, and smoke testing.
 
 ---
 
@@ -91,6 +75,7 @@ Required **Render** environment variables:
 - `npm run build` — Production build for `apps/api` and `apps/web`
 - `npm run test` — Run all Vitest suites (`apps/api` + `apps/web`)
 - `npm run import:books` — Run the public-domain book import CLI script
+- `npm run verify:catalogue` — Report readability and require at least 12 readable catalogue books
 
 ---
 
