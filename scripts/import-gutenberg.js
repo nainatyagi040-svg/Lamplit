@@ -7,6 +7,7 @@ const editions = {
   1342: ['Pride and Prejudice', 'Jane Austen', 1813, 'Classic Literature'],
   132: ['The Art of War', 'Sun Tzu', -500, 'Strategy'],
   84: ['Frankenstein; or, The Modern Prometheus', 'Mary Shelley', 1818, 'Gothic'],
+  98: ['A Tale of Two Cities', 'Charles Dickens', 1859, 'Historical Fiction'],
   11: ["Alice’s Adventures in Wonderland", 'Lewis Carroll', 1865, 'Fantasy'],
   1661: ['The Adventures of Sherlock Holmes', 'Arthur Conan Doyle', 1892, 'Mystery'],
   345: ['Dracula', 'Bram Stoker', 1897, 'Gothic'],
