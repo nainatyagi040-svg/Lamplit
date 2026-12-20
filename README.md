@@ -1,8 +1,13 @@
 # Lamplit
 
 **Read. Connect. Grow.**
-
 Lamplit is a student-focused web application combining a **Digital Library**, **Virtual Reading Rooms** ("Silent Together"), and a **Social Reading Community**.
+
+## Live Demo
+
+**https://lamplitnaina108.z7.web.core.windows.net/**
+
+Hosted as a static site on Azure Storage, with Supabase providing the database, auth and realtime features. You can create an account straight from the sign-up page. Email confirmation is turned off for this demo.
 
 ---
 
@@ -28,6 +33,7 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
 
 > **Local Dev Only — Demo Accounts & Multi-Tab Testing:**
 > These seeded demo accounts exist **only** in local development mock mode (never in production builds):
+>
 > - Reader 1: `alice@lamplit.edu` / `Password123!`
 > - Reader 2: `bob@lamplit.edu` / `Password123!`
 > - Admin: `admin@lamplit.edu` / `Admin123!`
@@ -48,8 +54,8 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
    6. `supabase/migrations/0006_catalogue_readability.sql`
    7. `supabase/seed.sql` (local categories only)
 3. Configure **Supabase Authentication → URL Configuration**:
-   - **Site URL:** Your production frontend URL (e.g. `https://your-app.vercel.app`) or `http://localhost:5173` for local dev.
-   - **Redirect URLs:** Add both `http://localhost:5173/**` and `https://your-app.vercel.app/**`.
+   - **Site URL:** `https://lamplitnaina108.z7.web.core.windows.net` or `http://localhost:5173` for local dev.
+   - **Redirect URLs:** Add both `http://localhost:5173/**` and `https://lamplitnaina108.z7.web.core.windows.net/**`.
    - **Email Confirmation:** When Supabase email confirmation is enabled, `signUp` creates the user with `institution` synced into `profiles` via `handle_new_user()` and prompts the user to check their inbox before signing in.
 4. Promote your first administrator in the Supabase SQL Editor (protected by `trg_protect_profile_fields`):
    ```sql
@@ -63,7 +69,21 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
 
 ## Deploying
 
-Follow the [production deployment runbook](docs/DEPLOY.md) for Supabase, Render, Vercel, and smoke testing.
+The live demo runs as follows:
+
+- **Frontend (`apps/web`)**: built with `npm run build --workspace=apps/web` and served as a static website from an Azure Storage account (`$web` container).
+- **Database / Auth / Realtime**: Supabase (hosted).
+- **API (`apps/api`)**: not deployed in the demo. The privileged admin actions and the book import CLI run locally.
+
+To deploy your own copy:
+
+1. Create a Supabase project and run the SQL migrations in order (see above).
+2. Create `apps/web/.env` with `VITE_DATA_MODE`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Run `npm run build --workspace=apps/web`.
+4. In Azure, create a Storage account, enable **Static website** (index and error document: `index.html`), and upload the contents of `apps/web/dist` to the `$web` container.
+5. Add your site URL to Supabase **Authentication → URL Configuration** (Site URL and Redirect URLs).
+
+For the other hosting options (Render, Vercel), see the deployment runbook.
 
 ---
 
