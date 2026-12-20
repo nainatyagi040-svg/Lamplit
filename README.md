@@ -6,6 +6,7 @@ Lamplit is a student-focused web application combining a **Digital Library**, **
 ## Live Demo
 
 **https://lamplitnaina108.z7.web.core.windows.net/**
+![Lamplit home page](docs/screenshot.png)
 
 Hosted as a static site on Azure Storage, with Supabase providing the database, auth and realtime features. You can create an account straight from the sign-up page. Email confirmation is turned off for this demo.
 
